@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     callGemini(apiKey, buildMapsSystem(r.features), user, { googleMaps: {} }, lat, lng),
     callGemini(apiKey, buildSearchSystem(r.features), user, { googleSearch: {} }, lat, lng),
   ]);
-  const result: GroundingResult = { maps: parseMaps(mapsData), search: parseSearch(searchData) };
+  const result: GroundingResult = { maps: parseMaps(mapsData, r.features), search: parseSearch(searchData, r.features) };
   // 監控用：只記次數、延遲與有沒有來源，不記生成文字
   console.info('[api/grounding]', JSON.stringify({ ms: Date.now() - t0, maps: !!result.maps, search: !!result.search, features: r.features.length }));
   return NextResponse.json(result);

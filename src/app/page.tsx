@@ -19,6 +19,8 @@ const PetCompanion = dynamic(() => import('@/components/PetCompanion'), { ssr: f
 const PetShop = dynamic(() => import('@/components/PetShop'), { ssr: false });
 import ReportPrompt, { type VisitStore } from '@/components/ReportPrompt';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
+import { questionOf, negOf, mergeStatus, rankOf, sameStore, type CondStatus, type CondEvidence } from '@/lib/conditions';
+import type { GroundRow } from '@/lib/grounding';
 import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
@@ -98,6 +100,8 @@ interface Store {
   distanceText?: string;
   // AI 查證（Google 地圖 Grounding）的回覆有引用這家店
   aiMentioned?: boolean;
+  // 家長提出的條件逐項查證結果（條件文字 → 狀態與來源）
+  checks?: Record<string, CondEvidence>;
   // 點開店家時才向 Google 取得
   details?: StoreDetails;
 }
@@ -332,6 +336,11 @@ export default function FullMapAIPortal() {
   const [inputQuery, setInputQuery] = useState('');
   const [stores, setStores] = useState<Store[]>([]);
   const [displayedStores, setDisplayedStores] = useState<Store[]>([]);
+  // 條件逐項查證：這次 AI 找店的條件、查證進度，以及兩種證據（飼主回報、AI 查證）
+  const [wantedConds, setWantedConds] = useState<string[]>([]);
+  const [checkPending, setCheckPending] = useState(0); // 還在等幾個來源
+  const allStoresRef = useRef<Store[]>([]); // 這次搜尋到的全部店家（卡片只放前幾家）
+  const condEvidenceRef = useRef<{ reports: Record<string, Record<string, { verdict: string; yes: number; no: number }>>; maps: GroundRow[]; web: GroundRow[] }>({ reports: {}, maps: [], web: [] });
   const cardIds = displayedStores.map(st => st.id).join(',');
   const firstCardIds = useRef('');
   useLayoutEffect(() => {
@@ -761,6 +770,10 @@ export default function FullMapAIPortal() {
     setSelectedDetailStore(null); 
     if (window.innerWidth < 768 && showCards && !opts.keepChatOpen) setIsAiBoxMinimized(true);
     lastSearchRelaxedRef.current = false;
+    // 新的搜尋：先清掉上一次的條件查證（AI 找店會在搜尋完再設定這次的條件）
+    setWantedConds([]);
+    setCheckPending(0);
+    condEvidenceRef.current = { reports: {}, maps: [], web: [] };
 
     try {
       let searchLat = userLocation?.lat || 25.0330;
@@ -815,6 +828,7 @@ export default function FullMapAIPortal() {
       });
 
       setStores(allFetchedStores);
+      allStoresRef.current = allFetchedStores;
       // 卡片：搜尋點 3 公里內的店家依 Google 的相關性排序取前三家；
       // Google 的位置偏好不是硬性範圍，可能混入很遠的店，不足三家時用最近的補上
       const nearby = allFetchedStores.filter(st => (st.distanceKm ?? 0) <= radiusKm);
@@ -917,6 +931,24 @@ export default function FullMapAIPortal() {
         const doneMsg = `🔎 搜尋：${chatData.searchSummary || finalKeyword}${wantNote}${openNote}\n找到 ${latestStores.length} 家，已標在地圖上。點開卡片可看 Google 上的營業時間、電話與評論。`;
         setMessages(prev => [...prev, { sender: 'ai', text: doneMsg }]);
 
+        // 條件逐項查證：飼主回報（自己的資料）＋ AI 查證，兩邊回來後各自重新標示與排序
+        if (wants.length) {
+          setWantedConds(wants);
+          const willGround = !!chatData.grounding;
+          setCheckPending(willGround ? 2 : 1);
+          const keys = Array.from(new Set(wants.map(questionOf).filter((k): k is string => !!k)));
+          (async () => {
+            if (keys.length) {
+              try {
+                const r = await fetch('/api/place-reports/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placeIds: latestStores.map((x: Store) => x.id), keys }) });
+                if (r.ok) condEvidenceRef.current.reports = (await r.json()).results || {};
+              } catch {}
+            }
+            setCheckPending(n => Math.max(0, n - 1));
+            applyChecks(wants);
+          })();
+        }
+
         // AI 查證：店家已標上地圖後，再請 Google 地圖與網路資料補充（約 2 秒，失敗就略過）
         const gLat = targetLat ?? userLocation?.lat ?? null;
         const gLng = targetLng ?? userLocation?.lng ?? null;
@@ -955,13 +987,60 @@ export default function FullMapAIPortal() {
       : prev.filter(m => m.gid !== gid));
     // 手機版搜尋後對話框會收起：用 AI 按鈕旁的提醒泡泡告訴家長查證好了
     if (ok && window.innerWidth < 768) setAiPeek('🔍 AI 查證好了：Google 地圖評論與網路上的飼主分享，點這裡看');
-    // 地圖上：AI 查證有引用到的店加小標記（不刪店、不重排）
+    // 地圖上：AI 查證有引用到的店加小標記
     const cited = new Set(result?.maps?.citedPlaceIds || []);
     if (cited.size) {
       const mark = (s: Store) => (cited.has(s.id) ? { ...s, aiMentioned: true } : s);
       setStores(prev => prev.map(mark));
       setDisplayedStores(prev => prev.map(mark));
     }
+    // 有條件時：AI 查證逐家逐條件的判斷，併進卡片標示並重新排序
+    if (g.features.length && gid === groundingSeq.current) {
+      condEvidenceRef.current.maps = result?.maps?.rows || [];
+      condEvidenceRef.current.web = result?.search?.rows || [];
+      setCheckPending(n => Math.max(0, n - 1));
+      applyChecks(g.features);
+    }
+  };
+
+  // 依兩種證據算出每家店每個條件的狀態，再排序：全部符合 > 部分符合 > 未查證 > 說法不一 > 不符合
+  const applyChecks = (conds: string[]) => {
+    const ev = condEvidenceRef.current;
+    const evaluate = (st: Store): Store => {
+      const checks: Record<string, CondEvidence> = {};
+      for (const c of conds) {
+        const statuses: CondStatus[] = [];
+        const sources: CondEvidence['sources'] = [];
+        const key = questionOf(c);
+        const rep = key ? ev.reports[st.id]?.[key] : undefined;
+        if (rep && rep.verdict !== 'insufficient') {
+          statuses.push(rep.verdict === 'yes' ? 'yes' : rep.verdict === 'no' ? 'no' : 'mixed');
+          sources.push({ kind: 'report', label: `飼主回報：是 ${rep.yes}・否 ${rep.no}` });
+        }
+        for (const [kind, rows] of [['maps', ev.maps], ['web', ev.web]] as const) {
+          const byId = rows.find(r => r.placeIds.includes(st.id));
+          const row = byId || rows.find(r => !r.placeIds.length && sameStore(r.name, st.name));
+          let v = row?.conds[c];
+          // 只靠店名比對到的（網路分享）不標「不符合」，避免把別家店的說法掛到這家
+          if (!byId && v === 'no') v = 'unknown';
+          if (!row || !v || v === 'unknown') continue;
+          statuses.push(v);
+          for (const src of row.sources.slice(0, 2)) sources.push({ kind, label: src.title, uri: src.uri });
+          if (!row.sources.length) sources.push({ kind, label: kind === 'maps' ? 'AI 查證（Google Maps）' : 'AI 查證（網路分享）' });
+        }
+        checks[c] = { status: mergeStatus(statuses), sources };
+      }
+      return { ...st, checks };
+    };
+    const rank = (st: Store) => rankOf(conds.map(c => st.checks?.[c]?.status || 'unknown'));
+    // 卡片原本只放前三家：搜尋結果裡其他「有證據符合」的店也補進卡片（最多 5 張）
+    const all = allStoresRef.current.map(evaluate);
+    setStores(all);
+    setDisplayedStores(prev => {
+      const shown = prev.map(st => all.find(a => a.id === st.id) || evaluate(st));
+      const extra = all.filter(a => !shown.some(x => x.id === a.id) && rank(a) <= 1);
+      return [...shown, ...extra].map((st, i) => ({ st, i })).sort((a, b) => rank(a.st) - rank(b.st) || a.i - b.i).map(x => x.st).slice(0, Math.max(5, shown.length));
+    });
   };
 
   const openDetailModal = async (store: Store) => {
@@ -1202,6 +1281,7 @@ export default function FullMapAIPortal() {
           guestName={petProfile.name || '毛孩'}
           hidden={!!selectedDetailStore || isPetModalOpen}
           hasCarousel={displayedStores.length > 0}
+          carouselTall={wantedConds.length > 0 && displayedStores.length > 0}
           hasFeatured={featuredStores.length > 0 && displayedStores.length === 0}
           chatOpen={!isAiBoxMinimized}
           chatWide={!isAiCompact}
@@ -1345,7 +1425,7 @@ export default function FullMapAIPortal() {
       {/* 喚醒懸浮鈕 */}
       {isAiBoxMinimized && (
         <div className={`absolute z-30 flex flex-col items-end pointer-events-auto transition-all duration-400 ease-out right-4 md:right-6 ${!hasOpenedAi && !aiPeek ? 'animate-bounce' : ''} ${
-          (displayedStores.length > 0 || featuredStores.length > 0) && !selectedDetailStore ? 'bottom-[108px] md:bottom-8' : 'bottom-9 md:bottom-8'
+          (displayedStores.length > 0 || featuredStores.length > 0) && !selectedDetailStore ? (wantedConds.length && displayedStores.length ? 'bottom-[150px] md:bottom-8' : 'bottom-[108px] md:bottom-8') : 'bottom-9 md:bottom-8'
         }`}>
           
           {aiPeek && (
@@ -1386,12 +1466,23 @@ export default function FullMapAIPortal() {
 
       {/* 底部店家精選卡片 */}
       {displayedStores.length > 0 && !selectedDetailStore && (
-        <div ref={cardRowRef} className={`absolute bottom-7 md:bottom-5 left-0 right-0 z-20 px-3 md:px-6 scroll-px-3 md:scroll-px-6 ${isAiBoxMinimized ? 'md:pr-48' : isAiCompact ? 'md:pr-[344px] lg:pr-[364px]' : 'md:pr-[380px] lg:pr-[440px]'} flex gap-2 overflow-x-auto pb-2 snap-x md:snap-none hide-scrollbar pointer-events-auto`}>
-          {displayedStores.map((store, index) => (
+        <div className="absolute bottom-7 md:bottom-5 left-0 right-0 z-20 pointer-events-none">
+        {/* 條件查證摘要：共幾家、幾家已查證符合 */}
+        {wantedConds.length > 0 && (
+          <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF9]/92 backdrop-blur-xl ring-1 ring-[#E8DFD8] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#4A423D] pointer-events-auto" role="status">
+            <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）・Pawink 查證排序</span>
+            {checkPending > 0 && <span className="shrink-0 text-[#A67C52]">查證中…</span>}
+          </p>
+        )}
+        <div ref={cardRowRef} className={`px-3 md:px-6 scroll-px-3 md:scroll-px-6 ${isAiBoxMinimized ? 'md:pr-48' : isAiCompact ? 'md:pr-[344px] lg:pr-[364px]' : 'md:pr-[380px] lg:pr-[440px]'} flex gap-2 overflow-x-auto pb-2 snap-x md:snap-none hide-scrollbar pointer-events-auto`}>
+          {displayedStores.map((store, index) => {
+            const statuses = wantedConds.map(c => store.checks?.[c]?.status || 'unknown');
+            const failed = statuses.includes('no');
+            return (
             <div 
               key={store.id} 
               onClick={() => openDetailModal(store)}
-              className="card-enter w-[calc((100vw-40px)/2.5)] md:w-[240px] h-[64px] flex-shrink-0 snap-start bg-[#FFFDF9]/92 backdrop-blur-2xl rounded-[16px] shadow-[0_12px_28px_rgba(184,135,70,0.12)] ring-1 ring-[#E8DFD8] overflow-hidden relative flex flex-row cursor-pointer transition-transform hover:-translate-y-0.5"
+              className={`card-enter w-[calc((100vw-40px)/2.5)] md:w-[240px] ${wantedConds.length ? 'min-h-[64px]' : 'h-[64px]'} flex-shrink-0 snap-start bg-[#FFFDF9]/92 backdrop-blur-2xl rounded-[16px] shadow-[0_12px_28px_rgba(184,135,70,0.12)] ring-1 ring-[#E8DFD8] overflow-hidden relative flex flex-row cursor-pointer transition-transform hover:-translate-y-0.5 ${failed ? 'opacity-60' : ''}`}
               style={{ animationDelay: `${index * 0.08}s` }}
             >
               <button 
@@ -1424,13 +1515,32 @@ export default function FullMapAIPortal() {
                       <span aria-hidden="true">{store.rating}</span>
                     </span>
                   )}
-                  {store.aiMentioned && (
+                  {store.aiMentioned && !wantedConds.length && (
                     <span className="hidden md:inline text-[10px] text-[#4D8B6F] bg-[#EAF3EE] rounded px-1 truncate" title="AI 依 Google 地圖資訊整理時提到這家；未提到不代表不符合">🔍 AI 有提到</span>
                   )}
                 </div>
+                {/* 每個條件各自的查證狀態：✓ 已查證／未查證／✗ 不符合 */}
+                {wantedConds.length > 0 && (
+                  <div className="flex flex-wrap gap-0.5 mt-0.5 pb-0.5">
+                    {wantedConds.map(c => {
+                      const st = store.checks?.[c]?.status;
+                      const label = st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : checkPending > 0 && !store.checks ? `${c}：查證中` : `${c}：未查證`;
+                      const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : st === 'mixed' ? 'bg-[#FFF4E0] text-[#A86412]' : 'bg-[#F1ECE6] text-[#8A7B70]';
+                      // 手機卡片窄：用短標示（✓ 已查證、✗ 不符合），點開店家可看完整說明與來源
+                      const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : st === 'mixed' ? `⚠ ${c}` : checkPending > 0 && !store.checks ? `${c} 查證中` : `${c} 未查證`;
+                      return (
+                        <span key={c} className={`text-[10px] font-black leading-tight rounded px-1 py-0.5 whitespace-nowrap max-w-full truncate ${tone}`}>
+                          <span className="md:hidden" aria-hidden="true">{short}</span><span className="hidden md:inline">{label}</span><span className="sr-only md:hidden">{label}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
-          ))}
+            );
+          })}
+        </div>
         </div>
       )}
 
@@ -1603,6 +1713,33 @@ export default function FullMapAIPortal() {
                   <span className="ml-auto pl-3 shrink-0"><GoogleMapsAttribution /></span>
                 </div>
               </div>
+
+              {/* 條件逐項查證：每個條件的結論與證據來源 */}
+              {wantedConds.length > 0 && selectedDetailStore.checks && (
+                <div className="mx-0 mb-3 rounded-2xl border border-[#E8DFD8] bg-white p-3 space-y-2">
+                  <p className="text-xs font-black text-[#38312D]">你的條件查證</p>
+                  {wantedConds.map(c => {
+                    const ck = selectedDetailStore.checks?.[c];
+                    const st = ck?.status || 'unknown';
+                    return (
+                      <div key={c} className="text-xs">
+                        <p className={`font-black ${st === 'yes' ? 'text-[#3B6E57]' : st === 'no' ? 'text-[#B4382B]' : st === 'mixed' ? 'text-[#A86412]' : 'text-[#8A7B70]'}`}>
+                          {st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : `${c}：未查證（沒有找到證據，不代表不符合，可打電話確認）`}
+                        </p>
+                        {ck?.sources.map((src, i) => (
+                          <p key={i} className="mt-0.5 pl-3 text-[11px] text-[#6E5A4D] truncate">
+                            {src.kind === 'report' ? src.label : (
+                              <a href={src.uri} target="_blank" rel="noopener noreferrer" className="underline hover:text-[#B88746]">
+                                {src.kind === 'maps' ? <><span translate="no" className="font-sans font-normal text-[#5E5E5E]">Google Maps</span>：</> : '網路分享：'}{src.label}
+                              </a>
+                            )}
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <OwnerReports
                 variant="summary"
