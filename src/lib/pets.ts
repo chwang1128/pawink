@@ -26,7 +26,7 @@ async function recordVaccine(tx: Prisma.TransactionClient, petId: string, data: 
       petId,
       vaccineName: data.vaccineName,
       administeredAt: data.vaccineLastDate,
-      nextDueDate: nextVaccineDue(data.vaccineLastDate),
+      nextDueDate: nextVaccineDue(data.vaccineLastDate, data.vaccineIntervalDays),
     },
   });
 }
@@ -40,6 +40,8 @@ const petFields = (d: PetData) => ({
   notes: d.notes,
   medBrand: d.medBrand,
   medLastDate: d.medLastDate,
+  medIntervalDays: d.medIntervalDays,
+  vaccineIntervalDays: d.vaccineIntervalDays,
 });
 
 // 寵物與疫苗紀錄在同一個交易中寫入，避免只寫進一半

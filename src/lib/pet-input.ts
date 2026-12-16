@@ -11,6 +11,8 @@ export interface PetProfileInput {
   medLastDate: string;     // YYYY-MM-DD 或空字串
   vaccineName: string;
   vaccineLastDate: string; // YYYY-MM-DD 或空字串
+  medIntervalDays: string;     // 天數，空字串＝依預設週期推估
+  vaccineIntervalDays: string; // 天數，空字串＝依預設週期推估
 }
 
 export interface PetData {
@@ -24,6 +26,8 @@ export interface PetData {
   medLastDate: Date | null;
   vaccineName: string | null;
   vaccineLastDate: Date | null;
+  medIntervalDays: number | null;
+  vaccineIntervalDays: number | null;
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -40,6 +44,8 @@ const date = (v: unknown): Date | null | 'invalid' => {
   const year = d.getUTCFullYear();
   return year < 1990 || year > 2100 ? 'invalid' : d;
 };
+
+import { parseInterval } from '@/lib/health';
 
 // 驗證表單內容；不合格時回傳錯誤訊息（給使用者看的中文）
 export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: false; error: string } {
@@ -76,6 +82,8 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
       medLastDate,
       vaccineName: text(body?.vaccineName, 50),
       vaccineLastDate,
+      medIntervalDays: parseInterval(body?.medIntervalDays),
+      vaccineIntervalDays: parseInterval(body?.vaccineIntervalDays),
     },
   };
 }
@@ -97,12 +105,15 @@ export function toProfile(pet: any): PetProfileInput & { id: string } {
     medLastDate: ymd(pet.medLastDate),
     vaccineName: vaccine?.vaccineName || '',
     vaccineLastDate: ymd(vaccine?.administeredAt),
+    medIntervalDays: pet.medIntervalDays ? String(pet.medIntervalDays) : '',
+    vaccineIntervalDays: pet.vaccineIntervalDays ? String(pet.vaccineIntervalDays) : '',
   };
 }
 
-// 疫苗下次補打日：最近一次施打後一年
-export function nextVaccineDue(administeredAt: Date): Date {
+// 疫苗下次補打日：有設定週期就照週期，沒有就一年
+export function nextVaccineDue(administeredAt: Date, intervalDays?: number | null): Date {
   const d = new Date(administeredAt);
-  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  if (intervalDays) d.setUTCDate(d.getUTCDate() + intervalDays);
+  else d.setUTCFullYear(d.getUTCFullYear() + 1);
   return d;
 }

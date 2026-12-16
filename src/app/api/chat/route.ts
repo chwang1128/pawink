@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { geocodeArea } from '@/lib/places';
 import { countyOfName, countyOfPoint } from '@/lib/tw-counties';
+import { townOfPoint } from '@/lib/tw-towns';
+import { healthContext, todayTW } from '@/lib/health';
 import {
   SERVICE_CATEGORIES,
   SERVICE_CATEGORY_KEYS,
@@ -22,10 +24,18 @@ const AREA_QUESTION_MARK = '想以哪一區或哪個地標為中心';
 
 const CATEGORY_GUIDE = SERVICE_CATEGORY_KEYS.map(k => `${k}＝${SERVICE_CATEGORIES[k].label}`).join('、');
 
-const buildSystemPrompt = (petProfile: any, nowText: string) => `你是 Pawink 的寵物照護助理，用繁體中文、溫暖簡短地回覆（2～3 句以內）。
-現在時間：${nowText}（台灣）
+const buildSystemPrompt = (petProfile: any, nowText: string, today: string) => `你是 Pawink 的寵物照護助理，用繁體中文、溫暖簡短地回覆（2～3 句以內）。
+現在時間：${nowText}（台灣），今天是 ${today}
 家長的毛孩檔案：${petProfile?.name || '毛孩'}（${petProfile?.type === 'cat' ? '貓' : '狗'}，${petProfile?.breed || '品種未填'}）；備註：${petProfile?.notes || '無'}
+${petProfile?.name || '毛孩'}的健康紀錄（系統已依今天日期算好，直接照用）：
+${healthContext(petProfile || {}, today)}
 ※ 如果家長問的是別的動物（例如檔案是狗，但問貓或兔子），就照他說的動物回答，不要硬套檔案的名字。
+
+【健康排程，非常重要】
+- 家長問「下一次驅蟲／疫苗是什麼時候」「還剩幾天」「該打疫苗了嗎」→ action=chat，照上面健康紀錄的日期和天數回答，不要自己重算或改日期。
+- 已逾期就直接說已逾期幾天，建議儘快安排；週期標「依預設週期推估」時要說明是推估，可以在寵物檔案調整週期。
+- 健康紀錄寫「檔案沒有紀錄」時，才說沒有紀錄，請家長到寵物檔案補上次日期；絕對不要自己編日期。
+- 家長要找醫院打疫苗、買驅蟲藥時，照一般找店家處理（action=search）。
 
 你要判斷：直接回答（action=chat），或幫家長在地圖上找店家（action=search）。
 
@@ -41,7 +51,7 @@ const buildSystemPrompt = (petProfile: any, nowText: string) => `你是 Pawink �
 
 【什麼時候直接搜尋】
 - 只要判斷得出類別就直接 search，不要先問「要不要幫你找」。
-- 沒說地區、或說「附近、這裡」→ targetArea 填 null，用家長目前位置搜尋，不要再問地區。
+- 沒說地區、或說「附近、這裡」→ targetArea 填 null，系統會用家長目前看的地圖位置搜尋，不要再問地區。
 - 說了縣市，就把地名填在 targetArea（例如「花蓮」「台中市西區」「花蓮火車站」）；系統會自己判斷範圍，太大時會再問家長。
 - 對話前面已經說過地區（例如花蓮），後面回答「附近、那邊、火車站附近」時，要沿用那個地區組成完整地名（例如「花蓮火車站」），不要改成家長目前位置。
 - 家長回答「整個縣市都可以、隨便」時，targetArea 就填那個縣市名。
@@ -62,7 +72,8 @@ const buildSystemPrompt = (petProfile: any, nowText: string) => `你是 Pawink �
 【features】只放家長明確要求、而且是店家「服務項目」的詞，最多 2 個（例如：不關籠、24小時、單獨火化、圍欄、剪指甲、貓、兔、爬蟲）。
 不可放：評價好、推薦、細心、耐心、溫柔、乾淨等形容詞，也不可放毛孩個性或地名。
 【openNow】家長說「現在、還有開、半夜、今晚、急」時為 true。
-【追問】一次只問一題；類別清楚就不要追問其他細節。`;
+【追問】一次只問一題；類別清楚就不要追問其他細節。
+【replyText 開頭】action=search 時不要用「好的」「沒問題」開頭，直接說要幫忙找什麼（系統會自動在前面加上依據哪個位置）。`;
 
 // Gemini 的結構化輸出：強制只回這些欄位，類別只能是清單內的值
 const RESPONSE_SCHEMA = {
@@ -90,8 +101,10 @@ export async function POST(req: Request) {
     const selectedModel = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
     const body = await req.json();
     const { prompt, petProfile, history, isEvaluationPhase } = body;
-    // 家長目前位置（瀏覽器定位），用來判斷「說了縣市名，但人就在那個縣市」的情況
-    const userLoc = isLatLng(body.userLocation) ? body.userLocation : null;
+    // 搜尋的中心：優先用家長目前看的地圖中心，其次是瀏覽器定位（已授權時）
+    const mapCenter = isLatLng(body.mapCenter) ? body.mapCenter : null;
+    const gpsLoc = isLatLng(body.userLocation) ? body.userLocation : null;
+    const userLoc = mapCenter || gpsLoc;
 
     // 店家評估階段已停用：Google Maps Platform 條款限制以 Google 地圖內容產生新內容
     if (isEvaluationPhase) {
@@ -107,7 +120,8 @@ export async function POST(req: Request) {
       timeZone: 'Asia/Taipei', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date());
 
-    const finalPrompt = `${buildSystemPrompt(petProfile, nowText)}\n\n【對話紀錄】\n${historyText}\n\n【家長最新訊息】\n${prompt}`;
+    const today = todayTW();
+    const finalPrompt = `${buildSystemPrompt(petProfile, nowText, today)}\n\n【對話紀錄】\n${historyText}\n\n【家長最新訊息】\n${prompt}`;
 
     const genRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${apiKey}`,
@@ -157,13 +171,22 @@ export async function POST(req: Request) {
         : '';
       return NextResponse.json({
         action: 'chat',
-        reply: `${advice ? advice + '\n\n' : ''}我還不知道你在哪裡。告訴我縣市和區域或附近地標（例如「板橋車站」），${urgent ? '我馬上找最近的醫院' : '我就幫你找'}；也可以在瀏覽器允許定位。`,
+        reply: `${advice ? advice + '\n\n' : ''}我還拿不到你的位置。把地圖移到想找的地方再問一次，或在瀏覽器開啟定位，${urgent ? '我馬上找最近的醫院' : '我就幫你找'}。`,
       });
     }
 
     let targetLocation: { lat: number; lng: number } | null = null;
     let scope: 'near' | 'area' | 'broad' = 'near';
     let areaNote: string | null = null;
+    // 依據開頭：沒說地區時，用目前地圖位置（或定位）搜尋，並一句話說清楚依據
+    let basis = '';
+    if (!targetArea && userLoc) {
+      targetLocation = { lat: userLoc.lat, lng: userLoc.lng };
+      const town = townOfPoint(userLoc.lat, userLoc.lng);
+      const district = town ? town.replace(/^(.{2}[市縣])/, '') || town : null;
+      areaNote = town ? `${town}（${mapCenter ? '目前地圖位置' : '你目前位置'}）` : null;
+      basis = `依你${mapCenter ? '目前地圖位置' : '目前位置'}${district ? `（${district}）` : ''}與${petProfile?.name || '毛孩'}的檔案，`;
+    }
     if (targetArea) {
       // 地名由 Google 查出真實座標，不採用模型憑記憶給的經緯度
       const resolved = await geocodeArea(targetArea);
@@ -205,7 +228,7 @@ export async function POST(req: Request) {
       : '';
     return NextResponse.json({
       action: 'search',
-      reply: reply + exoticWarning,
+      reply: basis + reply + exoticWarning,
       keyword,
       // 加了特徵詞卻找太少時，用這個基本詞重搜
       fallbackKeyword: features.length ? buildQuery(category, [], freeQuery) : null,
