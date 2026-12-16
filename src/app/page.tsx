@@ -19,7 +19,7 @@ const PetCompanion = dynamic(() => import('@/components/PetCompanion'), { ssr: f
 const PetShop = dynamic(() => import('@/components/PetShop'), { ssr: false });
 import ReportPrompt, { type VisitStore } from '@/components/ReportPrompt';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
-import { healthSchedule, dueLabel, defaultMedDays, type HealthItem } from '@/lib/health';
+import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
 const VISIT_KEY = 'pawink_visit_intent';
@@ -1903,6 +1903,7 @@ export default function FullMapAIPortal() {
                     >
                       <option value="">依藥品推估（每 {defaultMedDays(tempProfile.medBrand)} 天）</option>
                       <option value="30">每個月（30 天）</option>
+                      <option value="84">每 12 週（84 天）</option>
                       <option value="90">每 3 個月（90 天）</option>
                     </select>
                   </div>
@@ -1938,7 +1939,9 @@ export default function FullMapAIPortal() {
                       onChange={(e) => setPetTempProfile({...tempProfile, vaccineIntervalDays: e.target.value})}
                       className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
                     >
-                      <option value="">依預設推估（每年）</option>
+                      <option value="">依預設推估（每 {defaultVaccineDays(tempProfile.birthday, tempProfile.vaccineLastDate)} 天）</option>
+                      <option value="21">幼犬貓基礎疫苗（21 天）</option>
+                      <option value="28">幼犬貓基礎疫苗（28 天）</option>
                       <option value="365">每年（365 天）</option>
                       <option value="1095">每 3 年（1095 天）</option>
                     </select>

@@ -2,10 +2,14 @@
 // 前端（健康提醒區塊）與後端（AI 對話）共用同一套算法，避免兩邊算出不同日期。
 // 日期一律以台灣的日曆日計算（不看時分），檔案存的是 YYYY-MM-DD。
 
-export const MED_LONG_ACTING = /一錠除|長效|三個月|3個月|bravecto/i;
+// 一錠除（Bravecto）仿單是 12 週；名稱有「月」的是月效型，不算長效
+export const MED_12_WEEKS = /一錠除|bravecto/i;
+export const MED_LONG_ACTING = /長效|三個月|3個月/;
 export const DEFAULT_MED_DAYS = 30; // 一般每月投藥
-export const DEFAULT_MED_LONG_DAYS = 90; // 長效型（例如一錠除）
-export const DEFAULT_VACCINE_DAYS = 365; // 核心疫苗每年補打
+export const DEFAULT_MED_LONG_DAYS = 90; // 其他長效型
+export const DEFAULT_MED_12W_DAYS = 84; // 一錠除 12 週
+export const DEFAULT_VACCINE_DAYS = 365; // 成犬貓核心疫苗每年補打
+export const DEFAULT_PUPPY_VACCINE_DAYS = 28; // 16 週齡以下的基礎疫苗，通常間隔 3～4 週
 export const SOON_DAYS = 7; // 7 天內到期算「快到了」
 
 export interface HealthInput {
@@ -15,6 +19,7 @@ export interface HealthInput {
   vaccineName?: string;
   vaccineLastDate?: string;
   vaccineIntervalDays?: string | number | null;
+  birthday?: string; // 用來判斷施打時是不是幼犬貓
 }
 
 export type HealthStatus = 'overdue' | 'soon' | 'ok' | 'none';
@@ -45,7 +50,16 @@ export const parseInterval = (v: unknown): number | null => {
   return Number.isInteger(n) && n >= 7 && n <= 1095 ? n : null;
 };
 
-export const defaultMedDays = (brand?: string) => (brand && MED_LONG_ACTING.test(brand) ? DEFAULT_MED_LONG_DAYS : DEFAULT_MED_DAYS);
+export const defaultMedDays = (brand?: string) =>
+  !brand || /月/.test(brand.replace(/三個月|3個月/g, '')) ? DEFAULT_MED_DAYS
+    : MED_12_WEEKS.test(brand) ? DEFAULT_MED_12W_DAYS
+    : MED_LONG_ACTING.test(brand) ? DEFAULT_MED_LONG_DAYS
+    : DEFAULT_MED_DAYS;
+
+// 施打時未滿 16 週齡：基礎疫苗期，預設間隔 28 天，不套一年
+export const isPuppyShot = (birthday?: string, shotDate?: string) =>
+  !!birthday && !!shotDate && YMD.test(birthday) && YMD.test(shotDate) && toUtc(shotDate) - toUtc(birthday) < 16 * 7 * 86400000;
+export const defaultVaccineDays = (birthday?: string, shotDate?: string) => (isPuppyShot(birthday, shotDate) ? DEFAULT_PUPPY_VACCINE_DAYS : DEFAULT_VACCINE_DAYS);
 
 function item(key: HealthItem['key'], label: string, product: string, last: string | undefined, custom: number | null, fallback: number, today: string): HealthItem {
   const intervalDays = custom ?? fallback;
@@ -62,7 +76,7 @@ function item(key: HealthItem['key'], label: string, product: string, last: stri
 export function healthSchedule(p: HealthInput, today: string = todayTW()): HealthItem[] {
   return [
     item('med', '驅蟲', (p.medBrand || '').trim(), p.medLastDate, parseInterval(p.medIntervalDays), defaultMedDays(p.medBrand), today),
-    item('vaccine', '疫苗', (p.vaccineName || '').trim(), p.vaccineLastDate, parseInterval(p.vaccineIntervalDays), DEFAULT_VACCINE_DAYS, today),
+    item('vaccine', '疫苗', (p.vaccineName || '').trim(), p.vaccineLastDate, parseInterval(p.vaccineIntervalDays), defaultVaccineDays(p.birthday, p.vaccineLastDate), today),
   ];
 }
 
@@ -75,11 +89,16 @@ export function dueLabel(h: HealthItem): string {
   return `下次${h.label}：${slash(h.nextDate)}（${left}）`;
 }
 
+// 使用者輸入的文字放進提示前：去掉換行、角括號，限制長度（避免被當成指令）
+export const cleanForPrompt = (v: unknown, max = 40) =>
+  typeof v === 'string' ? v.replace(/[\r\n<>{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+
 // 給 AI 的健康紀錄文字（放進系統提示）
 export function healthContext(p: HealthInput, today: string = todayTW()): string {
-  return healthSchedule(p, today).map(h => {
+  return healthSchedule({ ...p, medBrand: cleanForPrompt(p.medBrand), vaccineName: cleanForPrompt(p.vaccineName) }, today).map(h => {
     if (h.status === 'none') return `- ${h.label}：檔案沒有紀錄`;
-    const period = `每 ${h.intervalDays} 天${h.estimated ? '（家長沒設定週期，依預設週期推估）' : '（家長設定的週期）'}`;
+    const puppy = h.key === 'vaccine' && h.estimated && isPuppyShot(p.birthday, p.vaccineLastDate);
+    const period = `每 ${h.intervalDays} 天${!h.estimated ? '（家長設定的週期）' : puppy ? '（幼犬貓基礎疫苗期，依預設週期推估，實際依獸醫指示）' : '（家長沒設定週期，依預設週期推估）'}`;
     const left = h.daysLeft! < 0 ? `已逾期 ${-h.daysLeft!} 天` : h.daysLeft === 0 ? '今天到期' : `還剩 ${h.daysLeft} 天`;
     return `- ${h.label}：${h.product || '名稱未填'}，上次 ${h.lastDate}，${period}，下次 ${h.nextDate}，${left}`;
   }).join('\n');
