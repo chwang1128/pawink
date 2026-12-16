@@ -6,7 +6,7 @@ import {
   X, Coins, Star, RefreshCcw, Search, ChevronRight,
   Clock, Phone, Navigation, Map, MessageCircle, Globe, ChevronUp, ChevronDown,
   Edit3, Heart, AlertCircle, Pill, Syringe, Activity, ExternalLink, CheckCircle2, XCircle, FileText, LocateFixed, Mic
-  , LogIn, LogOut
+  , LogIn, LogOut, Maximize2, Minimize2
 } from 'lucide-react';
 import { SERVICE_CATEGORIES, type ServiceCategoryKey } from '@/lib/service-categories';
 import type { GroundingResult } from '@/lib/grounding';
@@ -1329,9 +1329,11 @@ export default function FullMapAIPortal() {
 
             <button 
               onClick={(e) => { e.stopPropagation(); setIsAiBoxMinimized(true); setHasOpenedAi(true); }} 
+              aria-label="收起對話框"
               className="absolute top-5 right-5 text-[#A67C52] hover:text-[#38312D] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all cursor-pointer ring-1 ring-black/5"
             >
-              <X className="w-5 h-5" />
+              {/* 往下箭頭＝全部收起 只留 ✦ 按鈕 */}
+              <ChevronDown className="w-5 h-5" />
             </button>
             <button
               type="button"
@@ -1339,7 +1341,7 @@ export default function FullMapAIPortal() {
               aria-label={isAiCompact ? '放大對話框' : '縮小對話框'}
               className="hidden md:flex absolute top-5 right-16 text-[#A67C52] hover:text-[#38312D] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all ring-1 ring-black/5"
             >
-              {isAiCompact ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+              {isAiCompact ? <Maximize2 className="w-5 h-5" /> : <Minimize2 className="w-5 h-5" />}
             </button>
             
             <div className={`flex items-center space-x-3.5 mb-4 ${isAiCompact ? 'md:mb-2' : 'md:mb-6'} relative z-10 shrink-0`}>
