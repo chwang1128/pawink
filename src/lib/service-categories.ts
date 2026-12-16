@@ -28,7 +28,7 @@ export const SERVICE_CATEGORIES = {
   supplies: { label: '寵物用品店', query: '寵物用品店', excludePrimaryTypes: HUMAN_LODGING },
   dog_park: { label: '寵物運動公園', query: '寵物運動公園 狗狗活動區', excludePrimaryTypes: ['pet_store', 'store', 'veterinary_care', ...HUMAN_LODGING] },
   training: { label: '寵物訓練', query: '狗狗訓練 行為', excludePrimaryTypes: HUMAN_LODGING },
-  memorial: { label: '寵物善終', query: '寵物生命禮儀 火化', excludePrimaryTypes: HUMAN_LODGING },
+  memorial: { label: '寵物善終', query: '寵物生命禮儀 寵物火化', excludePrimaryTypes: HUMAN_LODGING },
   adoption: { label: '認養', query: '動物之家 認養' },
 } satisfies Record<string, ServiceCategory>;
 
@@ -87,4 +87,43 @@ export function shouldExclude(category: ServiceCategoryKey, place: { name: strin
     return !looksLikePetBusiness;
   }
   return true;
+}
+
+// ---- 寵物善終：過濾人類禮儀公司、殯葬業者 ----
+// Google 搜「寵物生命禮儀」常混進人的禮儀公司（例如「○○生命禮儀公司」「葬儀社」）。
+// 判斷順序（先保留、再排除，避免誤殺同時做寵物服務的業者）：
+// 1. Google 類型是寵物相關（pet_care 等）→ 保留
+// 2. 店名有寵物字（寵物、毛孩、狗、貓、動物）→ 保留（例如「永久生命禮儀｜寵物禮儀」）
+// 3. 同一批結果裡有寵物業者的店名開頭一樣（同品牌分店，例如「邱媽媽生命美學 內湖」）→ 保留
+// 4. 店名有人類殯葬字眼（禮儀、殯、葬、生命、往生、納骨、塔位、墓、喪）→ 排除
+// 5. 其他（例如「諦寶」這種看不出來的）→ 保留，不亂刪
+const PET_TYPES = /^(pet_care|pet_store|veterinary_care|pet_boarding_service|animal_shelter|dog_park|dog_cafe|cat_cafe)$/;
+// 強寵物字：直接保留；弱寵物字（天使、彩虹、英文）人類禮儀公司也會用，店名同時有殯葬字眼時不靠它保留
+const MEMORIAL_PET_NAME = /(寵物|寵|毛孩|毛小孩|狗|犬|貓|喵|汪|動物)/;
+const MEMORIAL_PET_WEAK = /(天使|彩虹|pet|dog|cat)/i;
+const HUMAN_FUNERAL = /(禮儀|殯|葬|生命|往生|納骨|靈骨|塔位|墓|喪|壽衣|佛具)/;
+// 品牌：店名第一段前 4 字；開頭是通用字（生命、禮儀、天使、毛孩…）的不算品牌，免得一家寵物店救回一整串同字頭的人類禮儀公司
+const GENERIC_HEAD = /^(生命|禮儀|往生|殯|葬|天使|彩虹|毛孩|寵物|永安|永久|安心|福|慈|恩)/;
+const brandOf = (name: string) => {
+  const b = name.replace(/[\s（(｜|].*$/, '').slice(0, 4);
+  return b.length >= 4 && !GENERIC_HEAD.test(b) ? b : '';
+};
+
+export function isHumanFuneral(place: { name: string; primaryType: string | null }, petBrands: Set<string>): boolean {
+  if (place.primaryType && PET_TYPES.test(place.primaryType)) return false;
+  if (MEMORIAL_PET_NAME.test(place.name)) return false;
+  const brand = brandOf(place.name);
+  if (brand.length >= 4 && petBrands.has(brand)) return false;
+  // 弱寵物字＋沒有殯葬字眼（例如「天使驛站」）→ 第 5 條保留；弱寵物字＋殯葬字眼（例如「天使生命禮儀」）→ 排除
+  return HUMAN_FUNERAL.test(place.name);
+}
+
+// 依類別清洗整批結果（要整批看，才能判斷同品牌分店）
+export function cleanResults<T extends { name: string; primaryType: string | null }>(category: ServiceCategoryKey, list: T[]): T[] {
+  const kept = list.filter(p => !shouldExclude(category, p));
+  if (category !== 'memorial') return kept;
+  const petBrands = new Set(
+    kept.filter(p => (p.primaryType && PET_TYPES.test(p.primaryType)) || MEMORIAL_PET_NAME.test(p.name)).map(p => brandOf(p.name)).filter(b => b.length >= 4),
+  );
+  return kept.filter(p => !isHumanFuneral(p, petBrands));
 }
