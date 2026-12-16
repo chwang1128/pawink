@@ -62,5 +62,8 @@ export const normName = (s: string) =>
 export function sameStore(a: string, b: string): boolean {
   const x = normName(a), y = normName(b);
   if (x.length < 2 || y.length < 2) return false;
-  return x === y || x.includes(y) || y.includes(x);
+  if (x === y) return true;
+  // 互相包含時，短的一方至少 4 個字，避免「寵物」「汪汪」這種短名誤對
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length >= 4 && long.includes(short);
 }

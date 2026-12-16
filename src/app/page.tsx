@@ -1018,8 +1018,11 @@ export default function FullMapAIPortal() {
           sources.push({ kind: 'report', label: `飼主回報：是 ${rep.yes}・否 ${rep.no}` });
         }
         for (const [kind, rows] of [['maps', ev.maps], ['web', ev.web]] as const) {
-          const row = rows.find(r => r.placeIds.includes(st.id)) || rows.find(r => !r.placeIds.length && sameStore(r.name, st.name));
-          const v = row?.conds[c];
+          const byId = rows.find(r => r.placeIds.includes(st.id));
+          const row = byId || rows.find(r => !r.placeIds.length && sameStore(r.name, st.name));
+          let v = row?.conds[c];
+          // 只靠店名比對到的（網路分享）不標「不符合」，避免把別家店的說法掛到這家
+          if (!byId && v === 'no') v = 'unknown';
           if (!row || !v || v === 'unknown') continue;
           statuses.push(v);
           for (const src of row.sources.slice(0, 2)) sources.push({ kind, label: src.title, uri: src.uri });
@@ -1467,7 +1470,7 @@ export default function FullMapAIPortal() {
         {/* 條件查證摘要：共幾家、幾家已查證符合 */}
         {wantedConds.length > 0 && (
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF9]/92 backdrop-blur-xl ring-1 ring-[#E8DFD8] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#4A423D] pointer-events-auto" role="status">
-            <span className="truncate">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）</span>
+            <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）・Pawink 查證排序</span>
             {checkPending > 0 && <span className="shrink-0 text-[#A67C52]">查證中…</span>}
           </p>
         )}
