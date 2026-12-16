@@ -95,6 +95,9 @@ model Pet {
   // 驅蟲預防藥
   medBrand      String?
   medLastDate   DateTime?
+  // 週期（天）：空值＝依預設週期推估（驅蟲 30／長效 90、疫苗 365）
+  medIntervalDays     Int?
+  vaccineIntervalDays Int?
   vaccines      VaccineRecord[]
   virtualPet    VirtualPet?
   createdAt     DateTime       @default(now())

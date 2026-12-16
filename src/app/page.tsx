@@ -19,6 +19,7 @@ const PetCompanion = dynamic(() => import('@/components/PetCompanion'), { ssr: f
 const PetShop = dynamic(() => import('@/components/PetShop'), { ssr: false });
 import ReportPrompt, { type VisitStore } from '@/components/ReportPrompt';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
+import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
 const VISIT_KEY = 'pawink_visit_intent';
@@ -52,6 +53,8 @@ interface PetProfile {
   medLastDate: string;   
   vaccineName: string;   
   vaccineLastDate: string; 
+  medIntervalDays: string;     // 天數，空字串＝依預設週期推估
+  vaccineIntervalDays: string;
 }
 
 interface PlaceReview {
@@ -173,7 +176,8 @@ const GUEST_PET_KEY = 'pawink.guestPet.v1';
 const readGuestPet = (): PetProfile | null => {
   try {
     const raw = window.localStorage.getItem(GUEST_PET_KEY);
-    return raw ? (JSON.parse(raw) as PetProfile) : null;
+    // 舊的暫存沒有週期欄位：補成空字串（依預設週期推估）
+    return raw ? ({ medIntervalDays: '', vaccineIntervalDays: '', ...JSON.parse(raw) } as PetProfile) : null;
   } catch {
     return null;
   }
@@ -220,7 +224,9 @@ export default function FullMapAIPortal() {
     medBrand: '全能狗S',
     medLastDate: '2026-07-16',
     vaccineName: '十合一疫苗',
-    vaccineLastDate: '2025-08-20'
+    vaccineLastDate: '2025-08-20',
+    medIntervalDays: '',
+    vaccineIntervalDays: '',
   });
   const [isPetModalOpen, setIsPetModalOpen] = useState(false);
   const [tempProfile, setPetTempProfile] = useState<PetProfile>(petProfile);
@@ -850,6 +856,8 @@ export default function FullMapAIPortal() {
           prompt: text,
           petProfile: petProfile,
           userLocation: userLocation || null,
+          // 目前地圖中心：家長沒說地區時，AI 用這裡推薦（不再反問在哪裡）
+          mapCenter: (() => { const c = mapRef.current?.getCenter?.(); return c ? { lat: c.lat(), lng: c.lng() } : null; })(),
           history: newHistory.slice(1).filter(m => !m.grounding).map(m => ({ 
             role: m.sender === 'ai' ? 'model' : 'user', 
             content: m.text 
@@ -990,28 +998,15 @@ export default function FullMapAIPortal() {
     setIsPetModalOpen(false);
     persistPetProfile(tempProfile);
     
-    let medIntervalDays = 30; 
-    let medDesc = "每月投藥的驅蟲預防藥";
-    if (tempProfile.medBrand.includes('一錠除') || tempProfile.medBrand.includes('長效')) {
-      medIntervalDays = 90;
-      medDesc = "每三個月投藥的長效型驅蟲藥";
-    }
-
-    const medDate = new Date(tempProfile.medLastDate || new Date().toISOString().split('T')[0]);
-    medDate.setDate(medDate.getDate() + medIntervalDays);
-    const nextMedStr = `${medDate.getFullYear()}-${String(medDate.getMonth()+1).padStart(2, '0')}-${String(medDate.getDate()).padStart(2, '0')}`;
-
-    const vacDate = new Date(tempProfile.vaccineLastDate || new Date().toISOString().split('T')[0]);
-    vacDate.setFullYear(vacDate.getFullYear() + 1);
-    const nextVacStr = `${vacDate.getFullYear()}-${String(vacDate.getMonth()+1).padStart(2, '0')}-${String(vacDate.getDate()).padStart(2, '0')}`;
-
-    // 日期已過就提醒逾期，不說「已設定推播」（目前還沒有推播功能）
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const dueText = (d: Date, s: string) => (d < today ? `【${s}，已逾期，建議儘快安排】` : `【${s}】`);
+    // 下次日期和健康提醒區塊、AI 對話用同一套算法（src/lib/health.ts）
+    const lines = healthSchedule(tempProfile).map((h: HealthItem) => {
+      if (h.status === 'none') return `${h.key === 'med' ? '💊' : '💉'} ${h.label}：還沒填上次日期`;
+      const est = h.estimated ? `（依預設週期每 ${h.intervalDays} 天推估）` : `（每 ${h.intervalDays} 天）`;
+      return `${h.key === 'med' ? '💊' : '💉'} ${h.product ? `「${h.product}」` : ''}${dueLabel(h)}${est}`;
+    });
     const healthReport = `✨ ${tempProfile.name}的檔案已更新（${calculateAge(tempProfile.birthday)}）\n\n` +
-                         `💊 驅蟲：「${tempProfile.medBrand}」(${medDesc})，上次 ${tempProfile.medLastDate}，下次建議 ${dueText(medDate, nextMedStr)}\n\n` +
-                         `💉 疫苗：「${tempProfile.vaccineName}」每年補打，下次建議 ${dueText(vacDate, nextVacStr)}\n\n` +
-                         `以上日期依你填的資料推算，實際請依獸醫建議。`;
+                         lines.join('\n\n') +
+                         `\n\n以上日期依你填的資料推算，實際請依獸醫建議。`;
 
     setMessages(prev => [...prev, { sender: 'ai', text: healthReport }]);
     speakText(`${tempProfile.name}的檔案已更新。`);
@@ -1855,6 +1850,27 @@ export default function FullMapAIPortal() {
                   <span className="ml-2 text-[10px] font-bold text-[#4D8B6F] bg-[#EBF4EE] px-2 py-0.5 rounded-md">AI 自動排程推播</span>
                 </h4>
 
+                {/* 健康提醒：依目前填的日期與週期即時算出下次到期日 */}
+                <div className="rounded-2xl border border-[#E8DFD8] bg-white p-3 space-y-2" aria-live="polite">
+                  <p className="text-xs font-black text-[#38312D]">健康提醒</p>
+                  {healthSchedule(tempProfile).map((h: HealthItem) => {
+                    const tone = h.status === 'overdue' ? 'bg-[#FDECEA] text-[#B4382B] border-[#F3C1BA]'
+                      : h.status === 'soon' ? 'bg-[#FFF4E0] text-[#A86412] border-[#F5D9A8]'
+                      : h.status === 'ok' ? 'bg-[#EBF4EE] text-[#3B6E57] border-[#CDE3DC]'
+                      : 'bg-[#F7F2EA] text-[#8A7B70] border-[#E8DFD8]';
+                    return (
+                      <div key={h.key} className={`rounded-xl border px-3 py-2 ${tone}`}>
+                        <p className="text-sm font-black">{h.status === 'none' ? `${h.label}：還沒填上次日期` : dueLabel(h)}</p>
+                        {h.status !== 'none' && (
+                          <p className="text-[11px] font-bold opacity-80">
+                            {h.product || (h.key === 'med' ? '藥品名稱未填' : '疫苗名稱未填')}・{h.estimated ? `依預設週期推估（每 ${h.intervalDays} 天）` : `週期每 ${h.intervalDays} 天`}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
                 <div className="bg-[#EBF4EE]/60 border border-[#CDE3DC] rounded-2xl p-4 space-y-3">
                   <div className="flex items-center text-[#3B6E57] font-black text-xs mb-2">
                     <Pill className="w-4 h-4 mr-1.5" /> 定期驅蟲 / 心絲蟲用藥
@@ -1877,6 +1893,19 @@ export default function FullMapAIPortal() {
                       onChange={(e) => setPetTempProfile({...tempProfile, medLastDate: e.target.value})}
                       className="w-full bg-white border border-[#CDE3DC] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
                     />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">多久吃一次</label>
+                    <select
+                      value={tempProfile.medIntervalDays || ''}
+                      onChange={(e) => setPetTempProfile({...tempProfile, medIntervalDays: e.target.value})}
+                      className="w-full bg-white border border-[#CDE3DC] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
+                    >
+                      <option value="">依藥品推估（每 {defaultMedDays(tempProfile.medBrand)} 天）</option>
+                      <option value="30">每個月（30 天）</option>
+                      <option value="84">每 12 週（84 天）</option>
+                      <option value="90">每 3 個月（90 天）</option>
+                    </select>
                   </div>
                 </div>
 
@@ -1902,6 +1931,20 @@ export default function FullMapAIPortal() {
                       onChange={(e) => setPetTempProfile({...tempProfile, vaccineLastDate: e.target.value})}
                       className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
                     />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">多久打一次</label>
+                    <select
+                      value={tempProfile.vaccineIntervalDays || ''}
+                      onChange={(e) => setPetTempProfile({...tempProfile, vaccineIntervalDays: e.target.value})}
+                      className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
+                    >
+                      <option value="">依預設推估（每 {defaultVaccineDays(tempProfile.birthday, tempProfile.vaccineLastDate)} 天）</option>
+                      <option value="21">幼犬貓基礎疫苗（21 天）</option>
+                      <option value="28">幼犬貓基礎疫苗（28 天）</option>
+                      <option value="365">每年（365 天）</option>
+                      <option value="1095">每 3 年（1095 天）</option>
+                    </select>
                   </div>
                 </div>
 
