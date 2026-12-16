@@ -339,7 +339,8 @@ export default function FullMapAIPortal() {
   // 條件逐項查證：這次 AI 找店的條件、查證進度，以及兩種證據（飼主回報、AI 查證）
   const [wantedConds, setWantedConds] = useState<string[]>([]);
   const [checkPending, setCheckPending] = useState(0); // 還在等幾個來源
-  const allStoresRef = useRef<Store[]>([]); // 這次搜尋到的全部店家（卡片只放前幾家）
+  const allStoresRef = useRef<Store[]>([]);
+  const lastCategoryRef = useRef<ServiceCategoryKey | null>(null); // 這次搜尋到的全部店家（卡片只放前幾家）
   const condEvidenceRef = useRef<{ reports: Record<string, Record<string, { verdict: string; yes: number; no: number }>>; maps: GroundRow[]; web: GroundRow[] }>({ reports: {}, maps: [], web: [] });
   const cardIds = displayedStores.map(st => st.id).join(',');
   const firstCardIds = useRef('');
@@ -766,6 +767,7 @@ export default function FullMapAIPortal() {
     setIsLoading(true);
     setShowSearchHereBtn(false);
     setLastKeyword(keyword);
+    lastCategoryRef.current = opts.category ?? null; // 「搜尋此區域」沿用同一類別的清洗規則
     setLastSearchMode(searchType); 
     setSelectedDetailStore(null); 
     if (window.innerWidth < 768 && showCards && !opts.keepChatOpen) setIsAiBoxMinimized(true);
@@ -1306,7 +1308,7 @@ export default function FullMapAIPortal() {
       {showSearchHereBtn && (
         <div className="absolute top-[108px] md:top-24 left-0 right-0 z-20 flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-4">
           <button 
-            onClick={() => { setIsAiBoxMinimized(true); searchGooglePlaces(lastKeyword, 'mapCenter', null, null, true); }}
+            onClick={() => { setIsAiBoxMinimized(true); searchGooglePlaces(lastKeyword, 'mapCenter', null, null, true, { category: lastCategoryRef.current }); }}
             className="bg-[#38312D]/90 backdrop-blur-xl shadow-[0_12px_24px_rgba(56,49,45,0.2)] rounded-full px-5 py-2.5 md:px-6 md:py-3 flex items-center space-x-2 text-white pointer-events-auto hover:bg-[#2A2320] transition-all active:scale-95"
           >
             <RefreshCcw className="w-4 h-4" />

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { searchPlaces, photoProxyUrl, detailsToken, locationToken, PlacesApiError } from '@/lib/places';
-import { isServiceCategory, shouldExclude } from '@/lib/service-categories';
+import { isServiceCategory, cleanResults } from '@/lib/service-categories';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,8 +25,8 @@ export async function GET(req: Request) {
   try {
     let places = await searchPlaces(cleanKeyword, { lat, lng, radiusMeters: radius, maxResults: 20, openNow });
 
-    // 依服務類別排除不相干的店，例如找毛孩寄宿時排除一般人住的飯店
-    const keep = (list: typeof places) => (isServiceCategory(category) ? list.filter(p => !shouldExclude(category, p)) : list);
+    // 依服務類別排除不相干的店，例如找毛孩寄宿時排除一般人住的飯店、找寵物善終時排除人的禮儀公司
+    const keep = (list: typeof places) => (isServiceCategory(category) ? cleanResults(category, list) : list);
     places = keep(places);
 
     // 加了特徵詞（例如「不關籠」）卻少於 3 家：改用基本詞重搜補上，並告訴前端條件已放寬
