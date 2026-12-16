@@ -209,6 +209,12 @@ export default function FullMapAIPortal() {
   const [petRefresh, setPetRefresh] = useState(0);
   // 預設收起，避免手機先閃出對話框；桌面版掛載後再展開
   const [isAiBoxMinimized, setIsAiBoxMinimized] = useState(true);
+  // 按往下箭頭收起時 把鍵盤焦點交給「喚醒 AI」按鈕 免得焦點掉回頁面最上面
+  const wakeBtnRef = useRef<HTMLButtonElement>(null);
+  const focusWakeRef = useRef(false);
+  useEffect(() => {
+    if (isAiBoxMinimized && focusWakeRef.current) { focusWakeRef.current = false; wakeBtnRef.current?.focus(); }
+  }, [isAiBoxMinimized]);
   // 桌機預設開一個小對話框；飼主開始對話或按放大才變大
   const [isAiCompact, setIsAiCompact] = useState(true);
   // 手機搜尋後對話框會收起讓出地圖；把 AI 這次的提醒留在按鈕旁，避免看不到（例如誤食時的處置）
@@ -1328,8 +1334,9 @@ export default function FullMapAIPortal() {
             </div>
 
             <button 
-              onClick={(e) => { e.stopPropagation(); setIsAiBoxMinimized(true); setHasOpenedAi(true); }} 
+              onClick={(e) => { e.stopPropagation(); focusWakeRef.current = true; setIsAiBoxMinimized(true); setHasOpenedAi(true); }} 
               aria-label="收起對話框"
+              title="收起"
               className="absolute top-5 right-5 text-[#A67C52] hover:text-[#38312D] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all cursor-pointer ring-1 ring-black/5"
             >
               {/* 往下箭頭＝全部收起 只留 ✦ 按鈕 */}
@@ -1456,6 +1463,7 @@ export default function FullMapAIPortal() {
             <div className="absolute w-[120%] h-[120%] rounded-full bg-[#B88746]/30 animate-ping"></div>
             
             <button 
+              ref={wakeBtnRef}
               onClick={() => { setIsAiBoxMinimized(false); setHasOpenedAi(true); setAiPeek(null); }} 
               className="relative bg-[#FFFDF9] backdrop-blur-xl shadow-[0_12px_30px_rgba(184,135,70,0.4)] rounded-full p-3 md:pl-5 md:pr-6 md:py-4 flex items-center space-x-3 active:scale-95 transition-all ring-2 ring-[#B88746]/50"
             >
