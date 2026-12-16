@@ -1,3 +1,5 @@
+import { sameStore } from '@/lib/conditions';
+
 // AI 查證：用 Gemini 內建的 Grounding with Google Maps／Google Search，讓 AI 依真實資料推薦店家。
 //
 // 條款重點（Google Maps Platform Service Specific Terms、Gemini API Terms）：
@@ -99,7 +101,8 @@ export function parseRows(text: string, gm: any, features: string[], chunkSource
       conds[f] = /^不符合/.test(v) ? 'no' : /^符合/.test(v) ? 'yes' : 'unknown';
     }
     if (!Object.values(conds).some(v => v !== 'unknown')) continue;
-    const placeIds: string[] = [];
+    let placeIds: string[] = [];
+    const titles = new Map<string, string>();
     const sources: { title: string; uri: string }[] = [];
     for (const sp of supports) {
       const sStart = Number(sp?.segment?.startIndex ?? 0), sEnd = Number(sp?.segment?.endIndex ?? 0);
@@ -107,10 +110,12 @@ export function parseRows(text: string, gm: any, features: string[], chunkSource
       for (const i of Array.isArray(sp?.groundingChunkIndices) ? sp.groundingChunkIndices : []) {
         const src = chunkSource(chunks[i]);
         if (!src) continue;
-        if (src.placeId && !placeIds.includes(src.placeId)) placeIds.push(src.placeId);
+        if (src.placeId && !placeIds.includes(src.placeId)) { placeIds.push(src.placeId); titles.set(src.placeId, src.title); }
         if (!sources.some(x => x.uri === src.uri)) sources.push({ title: src.title, uri: src.uri });
       }
     }
+    // 一行對到好幾個地點（引用跨行）：只留名稱對得上的；都對不上就不綁地點，改用店名比對
+    if (placeIds.length > 1) placeIds = placeIds.filter(id => sameStore(titles.get(id) || '', parts[0]));
     rows.push({ name: parts[0].slice(0, 60), conds, placeIds, sources });
   }
   return rows.slice(0, 8);
