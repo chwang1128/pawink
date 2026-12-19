@@ -4,6 +4,7 @@ import GoogleProvider from 'next-auth/providers/google';
 import LineProvider from 'next-auth/providers/line';
 import { PrismaAdapter } from '@next-auth/prisma-adapter';
 import { prisma } from '@/lib/prisma';
+import { unstable_noStore as noStore } from 'next/cache';
 
 // 只啟用已設定憑證的登入方式（例如只設了 Google 時，畫面上就只出現 Google）
 const providers: NextAuthOptions['providers'] = [];
@@ -42,11 +43,16 @@ export const authOptions: NextAuthOptions = {
 
 // 取得目前登入者的 ID；未登入、或登入功能尚未設定（缺 NEXTAUTH_SECRET）時回傳 null
 export async function getCurrentUserId(): Promise<string | null> {
+  // 依登入者而不同：呼叫這裡的路由一律即時執行 不能在部署時先存成固定回應
+  // （之前 /api/me 就是這樣被存成「沒登入」）
+  noStore();
   if (!process.env.NEXTAUTH_SECRET) return null;
   try {
     const session = await getServerSession(authOptions);
     return ((session?.user as any)?.id as string | undefined) ?? null;
   } catch (err: any) {
+    // Next 用例外通知「這是動態路由」 不能吃掉
+    if (err?.digest === 'DYNAMIC_SERVER_USAGE') throw err;
     console.error('[auth] 讀取登入狀態失敗', err?.message);
     return null;
   }
