@@ -2,7 +2,6 @@
 
 import React from 'react';
 import type { GroundingResult } from '@/lib/grounding';
-import { isNothingFound } from '@/lib/grounding';
 
 // 顯示 AI 查證（Grounding）的結果。依 Google 規定：
 // - AI 文字整段照原樣顯示（只把 Markdown 的 ** 轉成粗體，不改內容）
@@ -64,7 +63,7 @@ export default function GroundedAnswer({ result }: { result: GroundingResult }) 
       {maps && (
         <div className="rounded-xl bg-[#FBF8F4] ring-1 ring-[#EFE5D8] p-3">
           <p className="text-[11px] font-black text-[#8A6A3E] mb-1">Google 地圖評論與店家資訊</p>
-          {isNothingFound(maps.text) ? <p className="text-xs text-[#5E5E5E]">{maps.text}</p> : <GroundedText text={maps.text} />}
+          <GroundedText text={maps.text} />
           <ul className="mt-2 space-y-1">
             {maps.sources.slice(0, 6).map(s => (
               <li key={s.uri} className="text-[12px] leading-snug">
@@ -82,7 +81,7 @@ export default function GroundedAnswer({ result }: { result: GroundingResult }) 
       {search && (
         <div className="rounded-xl bg-[#FBF8F4] ring-1 ring-[#EFE5D8] p-3">
           <p className="text-[11px] font-black text-[#8A6A3E] mb-1">網路上的飼主分享</p>
-          {isNothingFound(search.text) ? <p className="text-xs text-[#5E5E5E]">{search.text}</p> : <GroundedText text={search.text} />}
+          <GroundedText text={search.text} />
           <ul className="mt-2 space-y-1">
             {search.sources.slice(0, 5).map(s => (
               <li key={s.uri} className="text-[12px] leading-snug truncate">
