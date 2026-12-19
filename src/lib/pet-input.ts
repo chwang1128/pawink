@@ -17,6 +17,7 @@ export interface PetProfileInput {
   chipNumber: string;       // 晶片號碼
   neutered: '' | 'yes' | 'no';
   checkupLastDate: string;  // 上次年度健檢 YYYY-MM-DD 或空字串
+  adoptedAt: string;        // 到家日 YYYY-MM-DD 或空字串
 }
 
 export interface PetData {
@@ -36,6 +37,7 @@ export interface PetData {
   chipNumber: string | null;
   neutered: boolean | null;
   checkupLastDate: Date | null;
+  adoptedAt: Date | null;
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -65,7 +67,8 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
   const medLastDate = date(body?.medLastDate);
   const vaccineLastDate = date(body?.vaccineLastDate);
   const checkupLastDate = date(body?.checkupLastDate);
-  if (birthday === 'invalid' || medLastDate === 'invalid' || vaccineLastDate === 'invalid' || checkupLastDate === 'invalid') {
+  const adoptedAt = date(body?.adoptedAt);
+  if (birthday === 'invalid' || medLastDate === 'invalid' || vaccineLastDate === 'invalid' || checkupLastDate === 'invalid' || adoptedAt === 'invalid') {
     return { ok: false, error: '日期格式不正確' };
   }
 
@@ -102,6 +105,7 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
       chipNumber: chipRaw || null,
       neutered,
       checkupLastDate,
+      adoptedAt,
     },
   };
 }
@@ -129,6 +133,7 @@ export function toProfile(pet: any): PetProfileInput & { id: string } {
     chipNumber: pet.chipNumber || '',
     neutered: pet.neutered === true ? 'yes' : pet.neutered === false ? 'no' : '',
     checkupLastDate: ymd(pet.checkupLastDate),
+    adoptedAt: ymd(pet.adoptedAt),
   };
 }
 

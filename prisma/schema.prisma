@@ -103,6 +103,7 @@ model Pet {
   chipNumber      String?   // 晶片號碼 9～15 碼數字
   neutered        Boolean?  // 絕育：true 已絕育 false 未絕育 null 未填
   checkupLastDate DateTime? // 上次年度健檢
+  adoptedAt       DateTime? // 到家日（紀念日送幣）
   weightLogs    PetWeightLog[]
   vaccines      VaccineRecord[]
   virtualPet    VirtualPet?

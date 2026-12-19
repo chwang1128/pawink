@@ -20,6 +20,8 @@ const REASON: Record<string, string> = {
   health_med: HEALTH_LABEL.med,
   health_weight: HEALTH_LABEL.weight,
   profile: '補齊毛孩檔案',
+  birthday: '毛孩生日禮',
+  anniversary: '到家紀念日禮',
 };
 
 function labelOf(reason: string, refId: string | null) {

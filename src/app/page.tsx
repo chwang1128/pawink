@@ -62,6 +62,7 @@ interface PetProfile {
   chipNumber: string;          // 晶片號碼
   neutered: '' | 'yes' | 'no'; // 絕育
   checkupLastDate: string;     // 上次年度健檢
+  adoptedAt: string;           // 到家日
 }
 
 // P 幣任務（第 1 批）：健康任務打卡與資料完整度
@@ -195,7 +196,7 @@ const readGuestPet = (): PetProfile | null => {
   try {
     const raw = window.localStorage.getItem(GUEST_PET_KEY);
     // 舊的暫存沒有週期欄位：補成空字串（依預設週期推估）
-    return raw ? ({ medIntervalDays: '', vaccineIntervalDays: '', allergies: '', chipNumber: '', neutered: '', checkupLastDate: '', ...JSON.parse(raw) } as PetProfile) : null;
+    return raw ? ({ medIntervalDays: '', vaccineIntervalDays: '', allergies: '', chipNumber: '', neutered: '', checkupLastDate: '', adoptedAt: '', ...JSON.parse(raw) } as PetProfile) : null;
   } catch {
     return null;
   }
@@ -255,6 +256,7 @@ export default function FullMapAIPortal() {
     chipNumber: '',
     neutered: '',
     checkupLastDate: '',
+    adoptedAt: '',
   });
   const [isPetModalOpen, setIsPetModalOpen] = useState(false);
   // 健康任務能不能領點（登入且已存進帳號的毛孩才有）
@@ -263,6 +265,9 @@ export default function FullMapAIPortal() {
   const [taskBusy, setTaskBusy] = useState<HealthTaskKey | null>(null);
   const [taskDates, setTaskDates] = useState<Partial<Record<HealthTaskKey, string>>>({});
   const [weightInput, setWeightInput] = useState('');
+  // 今天的生日／到家紀念日（登入後讀）
+  const [celebrations, setCelebrations] = useState<Array<{ petId: string; petName: string; kind: 'birthday' | 'anniversary'; points: number; sku: string; claimed: boolean; years: number | null }>>([]);
+  const [celebrateBusy, setCelebrateBusy] = useState(false);
   const [tempProfile, setPetTempProfile] = useState<PetProfile>(petProfile);
 
   // ---- 帳號與寵物檔案存檔 ----
@@ -270,7 +275,8 @@ export default function FullMapAIPortal() {
   const refreshPoints = () =>
     fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); }).catch(() => {});
   useEffect(() => {
-    if (authStatus !== 'authenticated') { setCoins(null); return; }
+    if (authStatus !== 'authenticated') { setCoins(null); setCelebrations([]); return; }
+    fetch('/api/celebrations').then(r => r.json()).then(j => setCelebrations(Array.isArray(j.items) ? j.items : [])).catch(() => {});
     refreshPoints();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authStatus]);
@@ -372,6 +378,24 @@ export default function FullMapAIPortal() {
       }
     } catch {
       showNotice('儲存失敗，請檢查網路後再試');
+    }
+  };
+
+  const claimCelebration = async (petId: string, kind: 'birthday' | 'anniversary') => {
+    if (celebrateBusy) return;
+    setCelebrateBusy(true);
+    try {
+      const res = await fetch('/api/celebrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ petId, kind }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { showNotice(j.error || '領不了 等一下再試'); return; }
+      setCelebrations(list => list.map(c => (c.petId === petId && c.kind === kind ? { ...c, claimed: true } : c)));
+      showNotice(`收到${kind === 'birthday' ? '生日派對帽' : '紀念日金領巾'} 到左邊的「服裝」幫牠穿上`);
+      refreshPoints();
+      setPetRefresh(n => n + 1);
+    } catch {
+      showNotice('網路不穩 等一下再試');
+    } finally {
+      setCelebrateBusy(false);
     }
   };
 
@@ -1440,6 +1464,24 @@ export default function FullMapAIPortal() {
         onBought={(p, pending) => { setCoins(p); setPendingCoins(pending); setPetRefresh(n => n + 1); }}
       />
 
+      {/* 生日／到家紀念日：當天登入領 P 幣＋限定裝扮 */}
+      {celebrations.filter(c => !c.claimed).slice(0, 1).map(c => (
+        <div key={`${c.petId}-${c.kind}`} role="status" className="absolute top-[160px] md:top-[150px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-32px)] max-w-[380px] pointer-events-auto animate-in fade-in slide-in-from-top-4">
+          <div className="rounded-[22px] bg-[#FFFDF9]/95 backdrop-blur-xl ring-2 ring-[#E9C98B] shadow-[0_12px_32px_rgba(184,135,70,0.25)] px-4 py-3 flex items-center gap-3">
+            <img src={`/pet/shop/${c.sku}.webp`} alt="" className="w-12 h-12 object-contain shrink-0" draggable={false} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-black text-[#38312D] leading-snug">
+                {c.kind === 'birthday' ? `今天是${c.petName}${c.years ? `的 ${c.years} 歲` : '的'}生日` : `今天是${c.petName}到家${c.years ? ` ${c.years} 週年` : '紀念日'}`}
+              </p>
+              <p className="text-[11px] font-bold text-[#A67C52]">送你 {c.points} P＋{c.kind === 'birthday' ? '生日派對帽' : '紀念日金領巾'}</p>
+            </div>
+            <button type="button" disabled={celebrateBusy} onClick={() => claimCelebration(c.petId, c.kind)} className="shrink-0 rounded-xl bg-[#B88746] text-white text-sm font-black px-3.5 py-2 disabled:opacity-50 active:scale-95">
+              {celebrateBusy ? '領取中…' : '領取'}
+            </button>
+          </div>
+        </div>
+      ))}
+
       {showSearchHereBtn && (
         <div className="absolute top-[108px] md:top-24 left-0 right-0 z-20 flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-4">
           <button 
@@ -2130,16 +2172,28 @@ export default function FullMapAIPortal() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-[#4A423D] mb-1 block">晶片號碼</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={tempProfile.chipNumber}
-                    onChange={(e) => setPetTempProfile({...tempProfile, chipNumber: e.target.value.replace(/[^\d]/g, '').slice(0, 15)})}
-                    placeholder="9～15 碼數字"
-                    className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">晶片號碼</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={tempProfile.chipNumber}
+                      onChange={(e) => setPetTempProfile({...tempProfile, chipNumber: e.target.value.replace(/[^\d]/g, '').slice(0, 15)})}
+                      placeholder="9～15 碼數字"
+                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 flex items-center justify-between">到家日<span className="text-[10px] text-[#B88746] font-bold">紀念日有禮</span></label>
+                    <input
+                      type="date"
+                      value={tempProfile.adoptedAt}
+                      max={todayTW()}
+                      onChange={(e) => setPetTempProfile({...tempProfile, adoptedAt: e.target.value})}
+                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                    />
+                  </div>
                 </div>
 
                 {/* 資料完整度：每補齊一項 +10 P（登入後 每項只給一次） */}
