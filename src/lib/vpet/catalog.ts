@@ -18,6 +18,7 @@ export interface Item {
   species?: Species; // 只適合某一種（例如貓草）；沒填表示都可以
   icon: string; // 正式美術完成前的暫代圖示
   desc: string;
+  limited?: 'birthday' | 'anniversary'; // 限定裝扮：不販售 只在生日或到家紀念日領
 }
 
 export const ITEMS: Item[] = [
@@ -40,6 +41,9 @@ export const ITEMS: Item[] = [
   { sku: 'backpack', name: '小背包', category: 'wear', price: 150, consumable: false, slot: 'back', icon: '🎒', desc: '出門散步用' },
   { sku: 'raincoat', name: '黃色雨衣', category: 'wear', price: 0, consumable: false, slot: 'body', icon: '🧥', desc: '下雨天也要散步' },
   { sku: 'dino_hoodie', name: '恐龍裝', category: 'wear', price: 0, consumable: false, slot: 'body', icon: '🦖', desc: '嗷嗚' },
+  // 限定裝扮（price 0 不販售）
+  { sku: 'birthday_hat', name: '生日派對帽', category: 'wear', price: 0, consumable: false, slot: 'head', icon: '🎉', desc: '毛孩生日當天限定', limited: 'birthday' },
+  { sku: 'anniv_bandana', name: '紀念日金領巾', category: 'wear', price: 0, consumable: false, slot: 'neck', icon: '🎗️', desc: '到家紀念日當天限定', limited: 'anniversary' },
 ];
 
 export const ITEM_BY_SKU: Record<string, Item> = Object.fromEntries(ITEMS.map(i => [i.sku, i]));
@@ -63,8 +67,10 @@ export const xpForLevel = (level: number) => 25 * (level - 1) * (level - 1);
 
 // ---- 簽到與任務 ----
 export const CHECKIN_POINTS = 5;
-export const STREAK_BONUS: Record<number, number> = { 3: 10, 7: 20 }; // 連續第 3 天、第 7 天額外加點；第 8 天重新算
+// 連續簽到：第 3 天共 10 P 第 7 天大獎共 50 P；斷掉或第 8 天從第 1 天重算
+export const STREAK_BONUS: Record<number, number> = { 3: 5, 7: 45 };
 export const WEEKLY_LOGIN_POINTS = 15;
+export const CELEBRATION_POINTS = 100; // 生日、到家紀念日當天登入
 export const DAILY_CARE_POINTS = 5; // 每日照顧任務：餵食、摸摸、玩耍、回報一家店
 
 // ---- 外觀：依品種決定頭型 ----

@@ -46,12 +46,14 @@ const petFields = (d: PetData) => ({
   chipNumber: d.chipNumber,
   neutered: d.neutered,
   checkupLastDate: d.checkupLastDate,
+  adoptedAt: d.adoptedAt,
 });
 
 // 寵物與疫苗紀錄在同一個交易中寫入，避免只寫進一半
 export function createPet(ownerId: string, data: PetData) {
+  const now = new Date();
   return prisma.$transaction(async (tx) => {
-    const pet = await tx.pet.create({ data: { ownerId, ...petFields(data) } });
+    const pet = await tx.pet.create({ data: { ownerId, ...petFields(data), birthdaySetAt: data.birthday ? now : null, adoptedAtSetAt: data.adoptedAt ? now : null } });
     await recordVaccine(tx, pet.id, data);
     return tx.pet.findUniqueOrThrow({ where: { id: pet.id }, include: withLatestVaccine });
   });
@@ -60,7 +62,18 @@ export function createPet(ownerId: string, data: PetData) {
 // 只能更新自己的寵物；不是自己的或不存在回傳 null（交易內先確認所有權，才寫疫苗紀錄）
 export function updatePet(ownerId: string, petId: string, data: PetData) {
   return prisma.$transaction(async (tx) => {
-    const { count } = await tx.pet.updateMany({ where: { id: petId, ownerId }, data: petFields(data) });
+    const old = await tx.pet.findFirst({ where: { id: petId, ownerId }, select: { birthday: true, adoptedAt: true } });
+    if (!old) return null;
+    const same = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
+    const now = new Date();
+    const { count } = await tx.pet.updateMany({
+      where: { id: petId, ownerId },
+      data: {
+        ...petFields(data),
+        ...(same(old.birthday, data.birthday) ? {} : { birthdaySetAt: now }),
+        ...(same(old.adoptedAt, data.adoptedAt) ? {} : { adoptedAtSetAt: now }),
+      },
+    });
     if (count === 0) return null;
     await recordVaccine(tx, petId, data);
     return tx.pet.findUniqueOrThrow({ where: { id: petId }, include: withLatestVaccine });

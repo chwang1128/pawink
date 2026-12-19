@@ -12,6 +12,8 @@ export const WEAR: Record<string, WearArt> = {
   round_glasses: { z: 4 },
   beanie: { z: 5 },
   straw_hat: { z: 5 },
+  anniv_bandana: { z: 3 }, // 到家紀念日限定
+  birthday_hat: { z: 5 },  // 生日限定
 };
 
 // 柴犬姿勢圖的原始尺寸

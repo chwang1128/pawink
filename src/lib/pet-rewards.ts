@@ -2,6 +2,7 @@
 // 規則集中在這裡 前端顯示和後端發點用同一份
 import { prisma } from '@/lib/prisma';
 import { grant } from '@/lib/vpet/service';
+import { CELEBRATION_POINTS, ITEMS } from '@/lib/vpet/catalog';
 import { defaultMedDays, defaultVaccineDays, todayTW } from '@/lib/health';
 
 export type HealthTask = 'med' | 'vaccine' | 'checkup' | 'weight';
@@ -118,4 +119,66 @@ export async function rewardProfileFields(userId: string, petId: string, values:
 export async function rewardedFields(userId: string, petId: string): Promise<ProfileField[]> {
   const rows = await prisma.pointLedger.findMany({ where: { userId, reason: 'profile', refId: { startsWith: `${petId}:` } }, select: { refId: true } });
   return rows.map(r => r.refId!.split(':')[1] as ProfileField).filter(f => (PROFILE_FIELDS as readonly string[]).includes(f));
+}
+
+// ---- 第 2 批：生日／到家紀念日 ----
+// 當天登入可以領 100 P＋限定裝扮 每隻每年各一次（refId 帶年份）
+
+export type CelebrationKind = 'birthday' | 'anniversary';
+export const CELEBRATION_LOCK_DAYS = 30;
+export const CELEBRATION_LABEL: Record<CelebrationKind, string> = { birthday: '毛孩生日禮', anniversary: '到家紀念日禮' };
+const LIMITED_SKU = (k: CelebrationKind) => ITEMS.find(i => i.limited === k)!.sku;
+
+// 月日相同就算當天 2/29 生日在平年算 2/28
+function isSameDay(d: Date | null, today: string): boolean {
+  if (!d) return false;
+  const md = d.toISOString().slice(5, 10);
+  const t = today.slice(5, 10);
+  if (md === t) return true;
+  const y = Number(today.slice(0, 4));
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return md === '02-29' && !leap && t === '02-28';
+}
+
+export async function celebrationsToday(userId: string) {
+  const today = todayTW();
+  const pets = await prisma.pet.findMany({
+    where: { ownerId: userId }, orderBy: { createdAt: 'asc' }, take: REWARD_PET_LIMIT,
+    select: { id: true, name: true, birthday: true, adoptedAt: true, birthdaySetAt: true, adoptedAtSetAt: true },
+  });
+  const out: Array<{ petId: string; petName: string; kind: CelebrationKind; points: number; sku: string; claimed: boolean; years: number | null }> = [];
+  for (const p of pets) {
+    for (const kind of ['birthday', 'anniversary'] as CelebrationKind[]) {
+      const d = kind === 'birthday' ? p.birthday : p.adoptedAt;
+      // 當年剛出生或剛到家（同一天）不算紀念日
+      if (!isSameDay(d, today) || d!.toISOString().slice(0, 10) === today) continue;
+      // 日期剛改過（30 天內）不發：避免把日期改成今天馬上領
+      const setAt = kind === 'birthday' ? p.birthdaySetAt : p.adoptedAtSetAt;
+      if (setAt && Date.now() - setAt.getTime() < CELEBRATION_LOCK_DAYS * DAY) continue;
+      const refId = `${p.id}:${today.slice(0, 4)}`;
+      const got = await prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: kind, refId } }, select: { id: true } });
+      out.push({ petId: p.id, petName: p.name, kind, points: CELEBRATION_POINTS, sku: LIMITED_SKU(kind), claimed: !!got, years: Number(today.slice(0, 4)) - d!.getUTCFullYear() });
+    }
+  }
+  return out;
+}
+
+// 領取：再確認一次今天真的是那天 發點＋送限定裝扮（已經有就不重複送）
+export async function claimCelebration(userId: string, petId: string, kind: CelebrationKind) {
+  const list = await celebrationsToday(userId);
+  const c = list.find(x => x.petId === petId && x.kind === kind);
+  if (!c) return { ok: false as const, error: '這個紀念日已經過了' };
+  if (c.claimed) return { ok: false as const, error: '今年已經領過了' };
+  // 發點和送裝扮放在同一筆交易：不會只發了點卻沒拿到裝扮
+  try {
+    await prisma.$transaction([
+      prisma.pointLedger.create({ data: { userId, amount: CELEBRATION_POINTS, reason: kind, refId: `${petId}:${todayTW().slice(0, 4)}`, status: 'granted' } }),
+      prisma.user.update({ where: { id: userId }, data: { points: { increment: CELEBRATION_POINTS } } }),
+      prisma.inventory.upsert({ where: { userId_sku: { userId, sku: c.sku } }, create: { userId, sku: c.sku, qty: 1 }, update: {} }),
+    ]);
+  } catch (e: any) {
+    if (e?.code === 'P2002') return { ok: false as const, error: '今年已經領過了' };
+    throw e;
+  }
+  return { ok: true as const, got: CELEBRATION_POINTS, sku: c.sku };
 }
