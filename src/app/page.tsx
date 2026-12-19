@@ -1502,7 +1502,7 @@ export default function FullMapAIPortal() {
       ))}
 
       {showSearchHereBtn && (
-        <div className="absolute top-[108px] md:top-24 left-0 right-0 z-20 flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-4">
+        <div className="absolute top-[122px] md:top-24 left-0 right-0 z-20 flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-4">
           <button 
             onClick={() => { setIsAiBoxMinimized(true); searchGooglePlaces(lastKeyword, 'mapCenter', null, null, true, { category: lastCategoryRef.current }); }}
             className="bg-[#F6B55F] shadow-clay-gold rounded-full px-5 py-2.5 md:px-6 md:py-3 flex items-center space-x-2 text-[#42291C] pointer-events-auto hover:bg-[#FFC575] hover:-translate-y-px transition-all active:translate-y-[2px] active:shadow-clay-pressed"
@@ -1655,9 +1655,9 @@ export default function FullMapAIPortal() {
             <button 
               ref={wakeBtnRef}
               onClick={() => { setIsAiBoxMinimized(false); setHasOpenedAi(true); setAiPeek(null); }} 
-              className="relative bg-[#FFFDF8] backdrop-blur-xl shadow-[0_12px_30px_rgba(184,135,70,0.4)] rounded-full p-3 md:pl-5 md:pr-6 md:py-4 flex items-center space-x-3 active:scale-95 transition-all ring-2 ring-[#F6B55F]/50"
+              className="relative bg-[#FFFDF8] shadow-clay-card rounded-full p-2 md:p-2.5 md:pr-6 flex items-center space-x-3 active:translate-y-[2px] active:shadow-clay-pressed transition-all ring-2 ring-[#E8D4BC]"
             >
-              <div className="w-12 h-12 md:w-12 md:h-12 rounded-full bg-gradient-to-tr from-[#73533E] to-[#D4AF37] text-white flex items-center justify-center shadow-inner">
+              <div className="w-12 h-12 md:w-12 md:h-12 rounded-full bg-[#F6B55F] text-[#42291C] flex items-center justify-center shadow-clay-gold">
                 <Sparkles className="w-6 h-6 animate-pulse" />
               </div>
               <span className="hidden md:inline text-base font-black text-[#42291C]">喚醒 AI</span>
