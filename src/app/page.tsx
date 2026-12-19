@@ -22,7 +22,7 @@ import PointsPill from '@/components/PointsPill';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
 import { questionOf, negOf, mergeStatus, rankOf, sameStore, type CondStatus, type CondEvidence } from '@/lib/conditions';
 import type { GroundRow } from '@/lib/grounding';
-import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, type HealthItem } from '@/lib/health';
+import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, todayTW, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
 const VISIT_KEY = 'pawink_visit_intent';
@@ -58,7 +58,20 @@ interface PetProfile {
   vaccineLastDate: string; 
   medIntervalDays: string;     // 天數，空字串＝依預設週期推估
   vaccineIntervalDays: string;
+  allergies: string;           // 過敏史（可填「無」）
+  chipNumber: string;          // 晶片號碼
+  neutered: '' | 'yes' | 'no'; // 絕育
+  checkupLastDate: string;     // 上次年度健檢
 }
+
+// P 幣任務（第 1 批）：健康任務打卡與資料完整度
+type HealthTaskKey = 'med' | 'vaccine' | 'checkup' | 'weight';
+type HealthTaskState = Record<HealthTaskKey, { points: number; canEarn: boolean; nextDate: string | null }>;
+const PROFILE_REWARD_FIELDS: Array<{ key: 'breed' | 'birthday' | 'allergies' | 'chipNumber' | 'neutered'; label: string }> = [
+  { key: 'breed', label: '品種' }, { key: 'birthday', label: '生日' }, { key: 'allergies', label: '過敏史' },
+  { key: 'chipNumber', label: '晶片號碼' }, { key: 'neutered', label: '絕育狀態' },
+];
+const PROFILE_FIELD_POINTS = 10;
 
 interface PlaceReview {
   text: string;
@@ -182,7 +195,7 @@ const readGuestPet = (): PetProfile | null => {
   try {
     const raw = window.localStorage.getItem(GUEST_PET_KEY);
     // 舊的暫存沒有週期欄位：補成空字串（依預設週期推估）
-    return raw ? ({ medIntervalDays: '', vaccineIntervalDays: '', ...JSON.parse(raw) } as PetProfile) : null;
+    return raw ? ({ medIntervalDays: '', vaccineIntervalDays: '', allergies: '', chipNumber: '', neutered: '', checkupLastDate: '', ...JSON.parse(raw) } as PetProfile) : null;
   } catch {
     return null;
   }
@@ -238,17 +251,43 @@ export default function FullMapAIPortal() {
     vaccineLastDate: '2025-08-20',
     medIntervalDays: '',
     vaccineIntervalDays: '',
+    allergies: '',
+    chipNumber: '',
+    neutered: '',
+    checkupLastDate: '',
   });
   const [isPetModalOpen, setIsPetModalOpen] = useState(false);
+  // 健康任務能不能領點（登入且已存進帳號的毛孩才有）
+  const [healthTasks, setHealthTasks] = useState<HealthTaskState | null>(null);
+  const [rewardedFields, setRewardedFields] = useState<string[]>([]);
+  const [taskBusy, setTaskBusy] = useState<HealthTaskKey | null>(null);
+  const [taskDates, setTaskDates] = useState<Partial<Record<HealthTaskKey, string>>>({});
+  const [weightInput, setWeightInput] = useState('');
   const [tempProfile, setPetTempProfile] = useState<PetProfile>(petProfile);
 
   // ---- 帳號與寵物檔案存檔 ----
   const { data: session, status: authStatus } = useSession();
+  const refreshPoints = () =>
+    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); }).catch(() => {});
   useEffect(() => {
     if (authStatus !== 'authenticated') { setCoins(null); return; }
-    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); }).catch(() => {});
+    refreshPoints();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authStatus]);
   const [petId, setPetId] = useState<string | null>(null);
+
+  // 打開寵物檔案時 讀健康任務能不能領點
+  const loadHealthTasks = (id: string) =>
+    fetch(`/api/pets/${id}/health`).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!j) return;
+      setHealthTasks(j.eligiblePet ? j.tasks : null);
+      setRewardedFields(j.rewardedFields || []);
+    }).catch(() => {});
+  useEffect(() => {
+    if (!isPetModalOpen || authStatus !== 'authenticated' || !petId) { setHealthTasks(null); return; }
+    loadHealthTasks(petId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPetModalOpen, petId, authStatus]);
   const [authProviders, setAuthProviders] = useState<string[]>([]);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   // 避免同一次登入重複搬遷（例如開發模式下 effect 執行兩次）
@@ -323,10 +362,102 @@ export default function FullMapAIPortal() {
         return;
       }
       setPetId(data.pet.id);
-      showNotice('已存進你的帳號');
+      if (data.reward?.earned > 0) {
+        const names = PROFILE_REWARD_FIELDS.filter(f => data.reward.fields?.includes(f.key)).map(f => f.label).join(' ');
+        showNotice(`已存進你的帳號 補齊了${names}`);
+        setRewardedFields(r => Array.from(new Set([...r, ...(data.reward.fields || [])])));
+        refreshPoints();
+      } else {
+        showNotice('已存進你的帳號');
+      }
     } catch {
       showNotice('儲存失敗，請檢查網路後再試');
     }
+  };
+
+  // 健康任務打卡：寫進檔案 符合週期就發 P 幣
+  const doHealthTask = async (task: HealthTaskKey) => {
+    if (!petId || taskBusy) return;
+    const date = taskDates[task] || todayTW();
+    const body: Record<string, unknown> = { task, date };
+    if (task === 'weight') {
+      const n = Number((weightInput.match(/\d+(\.\d+)?/) || [''])[0]);
+      if (!(n > 0 && n <= 150)) { showNotice('體重請填 0 到 150 公斤之間的數字'); return; }
+      body.weightKg = n;
+    }
+    if (task === 'vaccine' && tempProfile.vaccineName) body.vaccineName = tempProfile.vaccineName;
+    setTaskBusy(task);
+    try {
+      const res = await fetch(`/api/pets/${petId}/health`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { showNotice(j.error || '記錄失敗 等一下再試'); return; }
+      // 只更新這次打卡改到的欄位 表單裡其他還沒存的修改不要被蓋掉
+      const pick = (p: PetProfile): PetProfile => ({
+        ...p,
+        ...(task === 'med' ? { medLastDate: j.pet.medLastDate } : {}),
+        ...(task === 'vaccine' ? { vaccineName: j.pet.vaccineName, vaccineLastDate: j.pet.vaccineLastDate } : {}),
+        ...(task === 'checkup' ? { checkupLastDate: j.pet.checkupLastDate } : {}),
+        ...(task === 'weight' ? { weight: j.pet.weight } : {}),
+      });
+      setPetTempProfile(pick);
+      setPetProfile(pick);
+      if (j.tasks) setHealthTasks(j.tasks);
+      if (task === 'weight') setWeightInput('');
+      const label = { med: '驅蟲', vaccine: '疫苗', checkup: '年度健檢', weight: '體重' }[task];
+      if (j.earned > 0) { showNotice(`已記錄${label}`); refreshPoints(); }
+      else if (j.stale) showNotice(`已補記${label} 比現有紀錄舊 所以不更新下次日期 也不發點`);
+      else showNotice(`已記錄${label}（這個週期的點數已經領過了）`);
+    } catch {
+      showNotice('記錄失敗 請檢查網路後再試');
+    } finally {
+      setTaskBusy(null);
+    }
+  };
+
+  // 健康提醒每一項下面的打卡列：日期（或體重）＋記錄鈕 能領點時標出 +N P
+  const renderTaskRow = (task: HealthTaskKey) => {
+    if (authStatus !== 'authenticated' || !petId) return null;
+    const st = healthTasks?.[task];
+    const today = todayTW();
+    const verb = { med: '今天投藥了', vaccine: '打完疫苗了', checkup: '做完健檢了', weight: '回報體重' }[task];
+    return (
+      <>
+      <div className="mt-2 flex items-center gap-2">
+        {task === 'weight' ? (
+          <input
+            type="text"
+            inputMode="decimal"
+            value={weightInput}
+            onChange={e => setWeightInput(e.target.value)}
+            placeholder="例如 10.5"
+            aria-label="這次量到的體重（公斤）"
+            className="w-24 bg-white border border-[#E8DFD8] rounded-lg px-2 py-1.5 text-xs font-bold text-[#38312D] outline-none"
+          />
+        ) : (
+          <input
+            type="date"
+            value={taskDates[task] || today}
+            max={today}
+            onChange={e => setTaskDates(d => ({ ...d, [task]: e.target.value }))}
+            aria-label={`${verb}的日期`}
+            className="w-[132px] bg-white/80 border border-black/10 rounded-lg px-2 py-1 text-xs font-bold text-[#38312D] outline-none"
+          />
+        )}
+        <button
+          type="button"
+          disabled={taskBusy !== null}
+          onClick={() => doHealthTask(task)}
+          className="flex-1 whitespace-nowrap rounded-lg bg-[#38312D] text-white text-xs font-black px-2 py-1.5 disabled:opacity-50 active:scale-95"
+        >
+          {taskBusy === task ? '記錄中…' : task === 'weight' ? '回報' : '記錄完成'}
+          {st?.canEarn ? ` +${st.points} P` : ''}
+        </button>
+      </div>
+      {st && !st.canEarn && st.nextDate && (
+        <p className="mt-1 text-[10px] font-bold opacity-70">這個週期的點數領過了 {st.nextDate.replace(/-/g, '/')} 後可再領</p>
+      )}
+      </>
+    );
   };
 
   // grounding：AI 查證結果（Google 地圖／網路）。這類訊息只顯示，不送回給我們的 AI 當對話紀錄，
@@ -1088,9 +1219,10 @@ export default function FullMapAIPortal() {
     
     // 下次日期和健康提醒區塊、AI 對話用同一套算法（src/lib/health.ts）
     const lines = healthSchedule(tempProfile).map((h: HealthItem) => {
-      if (h.status === 'none') return `${h.key === 'med' ? '💊' : '💉'} ${h.label}：還沒填上次日期`;
-      const est = h.estimated ? `（依預設週期每 ${h.intervalDays} 天推估）` : `（每 ${h.intervalDays} 天）`;
-      return `${h.key === 'med' ? '💊' : '💉'} ${h.product ? `「${h.product}」` : ''}${dueLabel(h)}${est}`;
+      const icon = h.key === 'med' ? '💊' : h.key === 'vaccine' ? '💉' : '🩺';
+      if (h.status === 'none') return `${icon} ${h.label}：還沒填上次日期`;
+      const est = h.key === 'checkup' ? '（建議每年一次）' : h.estimated ? `（依預設週期每 ${h.intervalDays} 天推估）` : `（每 ${h.intervalDays} 天）`;
+      return `${icon} ${h.product ? `「${h.product}」` : ''}${dueLabel(h)}${est}`;
     });
     const healthReport = `✨ ${tempProfile.name}的檔案已更新（${calculateAge(tempProfile.birthday)}）\n\n` +
                          lines.join('\n\n') +
@@ -1973,6 +2105,72 @@ export default function FullMapAIPortal() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">過敏史</label>
+                    <input
+                      type="text"
+                      value={tempProfile.allergies}
+                      onChange={(e) => setPetTempProfile({...tempProfile, allergies: e.target.value})}
+                      placeholder="沒有就填「無」"
+                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">絕育</label>
+                    <select
+                      value={tempProfile.neutered}
+                      onChange={(e) => setPetTempProfile({...tempProfile, neutered: e.target.value as PetProfile['neutered']})}
+                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                    >
+                      <option value="">未填</option>
+                      <option value="yes">已絕育</option>
+                      <option value="no">未絕育</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#4A423D] mb-1 block">晶片號碼</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={tempProfile.chipNumber}
+                    onChange={(e) => setPetTempProfile({...tempProfile, chipNumber: e.target.value.replace(/[^\d]/g, '').slice(0, 15)})}
+                    placeholder="9～15 碼數字"
+                    className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                  />
+                </div>
+
+                {/* 資料完整度：每補齊一項 +10 P（登入後 每項只給一次） */}
+                {(() => {
+                  const filled = PROFILE_REWARD_FIELDS.filter(f => !!tempProfile[f.key]);
+                  const loggedIn = authStatus === 'authenticated';
+                  return (
+                    <div className="rounded-2xl border border-[#E8DFD8] bg-[#FFFDF9] px-3 py-2.5">
+                      <div className="flex items-center justify-between text-xs font-black text-[#38312D]">
+                        <span>檔案完整度 {filled.length}/{PROFILE_REWARD_FIELDS.length}</span>
+                        <span className="text-[#B88746]">{loggedIn ? `每補一項 +${PROFILE_FIELD_POINTS} P` : '登入後補齊可領 P 幣'}</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 rounded-full bg-[#F0E8DF] overflow-hidden">
+                        <div className="h-full bg-[#B88746] transition-all" style={{ width: `${(filled.length / PROFILE_REWARD_FIELDS.length) * 100}%` }} />
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {PROFILE_REWARD_FIELDS.map(f => {
+                          const done = !!tempProfile[f.key];
+                          const got = rewardedFields.includes(f.key);
+                          return (
+                            <span key={f.key} className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${done ? 'bg-[#EBF4EE] text-[#3B6E57]' : 'bg-[#F7F2EA] text-[#8A7B70]'}`}>
+                              {done ? '✓ ' : ''}{f.label}{loggedIn && !got ? ` +${PROFILE_FIELD_POINTS}` : ''}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1.5 text-[11px] font-bold text-[#A67C52]">資料越完整 AI 推薦越準 按「儲存」才會領點</p>
+                    </div>
+                  );
+                })()}
+
                 <div>
                   <label className="text-xs font-bold text-[#4A423D] mb-1 flex items-center justify-between">
                     <span>注意事項 / 特殊需求</span>
@@ -2009,12 +2207,31 @@ export default function FullMapAIPortal() {
                         <p className="text-sm font-black">{h.status === 'none' ? `${h.label}：還沒填上次日期` : dueLabel(h)}</p>
                         {h.status !== 'none' && (
                           <p className="text-[11px] font-bold opacity-80">
-                            {h.product || (h.key === 'med' ? '藥品名稱未填' : '疫苗名稱未填')}・{h.estimated ? `依預設週期推估（每 ${h.intervalDays} 天）` : `週期每 ${h.intervalDays} 天`}
+                            {h.key === 'checkup' ? '建議每年一次' : `${h.product || (h.key === 'med' ? '藥品名稱未填' : '疫苗名稱未填')}・${h.estimated ? `依預設週期推估（每 ${h.intervalDays} 天）` : `週期每 ${h.intervalDays} 天`}`}
                           </p>
                         )}
+                        {renderTaskRow(h.key)}
                       </div>
                     );
                   })}
+                  {/* 每月體重回報 */}
+                  <div className="rounded-xl border px-3 py-2 bg-[#F7F2EA] text-[#5E5248] border-[#E8DFD8]">
+                    <p className="text-sm font-black">每月體重回報{tempProfile.weight ? `：目前 ${tempProfile.weight}` : ''}</p>
+                    {renderTaskRow('weight')}
+                  </div>
+                  {authStatus !== 'authenticated' && (
+                    <p className="text-[11px] font-bold text-[#A67C52]">登入後可以打卡記錄 按時完成能領 P 幣</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#4A423D] mb-1 block">上次年度健檢日期</label>
+                  <input
+                    type="date"
+                    value={tempProfile.checkupLastDate}
+                    onChange={(e) => setPetTempProfile({...tempProfile, checkupLastDate: e.target.value})}
+                    className="w-full bg-white border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                  />
                 </div>
 
                 <div className="bg-[#EBF4EE]/60 border border-[#CDE3DC] rounded-2xl p-4 space-y-3">

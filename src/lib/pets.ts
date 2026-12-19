@@ -42,6 +42,10 @@ const petFields = (d: PetData) => ({
   medLastDate: d.medLastDate,
   medIntervalDays: d.medIntervalDays,
   vaccineIntervalDays: d.vaccineIntervalDays,
+  allergies: d.allergies,
+  chipNumber: d.chipNumber,
+  neutered: d.neutered,
+  checkupLastDate: d.checkupLastDate,
 });
 
 // 寵物與疫苗紀錄在同一個交易中寫入，避免只寫進一半

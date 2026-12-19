@@ -220,7 +220,7 @@ export async function equip(userId: string, vpetId: string, slot: Slot, sku: str
 }
 
 // ---- 簽到與任務 ----
-async function grant(userId: string, reason: string, refId: string, amount: number) {
+export async function grant(userId: string, reason: string, refId: string, amount: number) {
   if (!(amount > 0)) throw new Error('grant 只能加點');
   try {
     await prisma.$transaction([

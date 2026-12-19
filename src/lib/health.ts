@@ -10,6 +10,7 @@ export const DEFAULT_MED_LONG_DAYS = 90; // 其他長效型
 export const DEFAULT_MED_12W_DAYS = 84; // 一錠除 12 週
 export const DEFAULT_VACCINE_DAYS = 365; // 成犬貓核心疫苗每年補打
 export const DEFAULT_PUPPY_VACCINE_DAYS = 28; // 16 週齡以下的基礎疫苗，通常間隔 3～4 週
+export const DEFAULT_CHECKUP_DAYS = 365; // 年度健檢
 export const SOON_DAYS = 7; // 7 天內到期算「快到了」
 
 export interface HealthInput {
@@ -20,13 +21,14 @@ export interface HealthInput {
   vaccineLastDate?: string;
   vaccineIntervalDays?: string | number | null;
   birthday?: string; // 用來判斷施打時是不是幼犬貓
+  checkupLastDate?: string; // 上次年度健檢
 }
 
 export type HealthStatus = 'overdue' | 'soon' | 'ok' | 'none';
 
 export interface HealthItem {
-  key: 'med' | 'vaccine';
-  label: string; // 驅蟲、疫苗
+  key: 'med' | 'vaccine' | 'checkup';
+  label: string; // 驅蟲、疫苗、年度健檢
   product: string; // 藥品或疫苗名稱（可能空）
   lastDate: string | null;
   intervalDays: number;
@@ -77,6 +79,7 @@ export function healthSchedule(p: HealthInput, today: string = todayTW()): Healt
   return [
     item('med', '驅蟲', (p.medBrand || '').trim(), p.medLastDate, parseInterval(p.medIntervalDays), defaultMedDays(p.medBrand), today),
     item('vaccine', '疫苗', (p.vaccineName || '').trim(), p.vaccineLastDate, parseInterval(p.vaccineIntervalDays), defaultVaccineDays(p.birthday, p.vaccineLastDate), today),
+    item('checkup', '年度健檢', '', p.checkupLastDate, DEFAULT_CHECKUP_DAYS, DEFAULT_CHECKUP_DAYS, today),
   ];
 }
 
@@ -98,6 +101,10 @@ export function healthContext(p: HealthInput, today: string = todayTW()): string
   return healthSchedule({ ...p, medBrand: cleanForPrompt(p.medBrand), vaccineName: cleanForPrompt(p.vaccineName) }, today).map(h => {
     if (h.status === 'none') return `- ${h.label}：檔案沒有紀錄`;
     const puppy = h.key === 'vaccine' && h.estimated && isPuppyShot(p.birthday, p.vaccineLastDate);
+    if (h.key === 'checkup') {
+      const left = h.daysLeft! < 0 ? `已逾期 ${-h.daysLeft!} 天` : h.daysLeft === 0 ? '今天到期' : `還剩 ${h.daysLeft} 天`;
+      return `- 年度健檢：上次 ${h.lastDate}，建議每年一次，下次 ${h.nextDate}，${left}`;
+    }
     const period = `每 ${h.intervalDays} 天${!h.estimated ? '（家長設定的週期）' : puppy ? '（幼犬貓基礎疫苗期，依預設週期推估，實際依獸醫指示）' : '（家長沒設定週期，依預設週期推估）'}`;
     const left = h.daysLeft! < 0 ? `已逾期 ${-h.daysLeft!} 天` : h.daysLeft === 0 ? '今天到期' : `還剩 ${h.daysLeft} 天`;
     return `- ${h.label}：${h.product || '名稱未填'}，上次 ${h.lastDate}，${period}，下次 ${h.nextDate}，${left}`;

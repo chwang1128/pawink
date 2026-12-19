@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/auth';
 import { ITEM_BY_SKU } from '@/lib/vpet/catalog';
+import { HEALTH_LABEL, PROFILE_FIELD_LABEL, type ProfileField } from '@/lib/pet-rewards';
 
 // 點數明細（唯讀）：目前餘額、累計獲得、累計消耗、每一筆增減
 // 只讀 User.points 與 PointLedger，不改任何點數計算
@@ -14,12 +15,21 @@ const REASON: Record<string, string> = {
   weekly_login: '每週登入獎勵',
   daily_care: '每日任務完成',
   signup: '註冊禮',
+  health_vaccine: HEALTH_LABEL.vaccine,
+  health_checkup: HEALTH_LABEL.checkup,
+  health_med: HEALTH_LABEL.med,
+  health_weight: HEALTH_LABEL.weight,
+  profile: '補齊毛孩檔案',
 };
 
 function labelOf(reason: string, refId: string | null) {
   if (reason === 'purchase' && refId?.startsWith('item:')) {
     const item = ITEM_BY_SKU[refId.slice(5)];
     if (item) return `商店購買 ${item.name}`;
+  }
+  if (reason === 'profile') {
+    const f = refId?.split(':')[1] as ProfileField | undefined;
+    if (f && PROFILE_FIELD_LABEL[f]) return `補齊毛孩檔案：${PROFILE_FIELD_LABEL[f]}`;
   }
   return REASON[reason] ?? '點數異動';
 }
