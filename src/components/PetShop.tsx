@@ -216,11 +216,17 @@ export default function PetShop({ open, onClose, onLogin, onBought, initialTab }
                   <button type="button" aria-label="多一個" disabled={qty >= 10} onClick={() => setQty(q => Math.min(10, q + 1))} className="w-9 h-9 rounded-full text-lg font-black disabled:opacity-40" style={{ background: C.sand }}>＋</button>
                 </div>
               )}
-              <div className="mt-4 rounded-2xl px-3 py-2 text-sm font-bold flex justify-between" style={{ background: C.sand }}>
-                <span style={{ color: C.sub }}>合計</span>
-                <span style={{ color: C.gold }} className="font-black">{total}P</span>
+              <div className="mt-4 rounded-2xl px-3 py-2 text-sm font-bold space-y-1" style={{ background: C.sand }}>
+                <div className="flex justify-between">
+                  <span style={{ color: C.sub }}>本次消耗</span>
+                  <span style={{ color: C.gold }} className="font-black tabular-nums">{total.toLocaleString('en-US')} P</span>
+                </div>
+                <div className="flex justify-between">
+                  <span style={{ color: C.sub }}>買完剩餘</span>
+                  <span className={`font-black tabular-nums ${short > 0 ? 'text-[#C0705A]' : ''}`} style={short > 0 ? undefined : { color: C.ink }}>{short > 0 ? '不足' : `${(points - total).toLocaleString('en-US')} P`}</span>
+                </div>
               </div>
-              {short > 0 && <p className="mt-2 text-xs font-black text-[#C0705A]">點數不夠 還差 {short}P{pending > 0 ? `（${pending}P 還在確認中 不能用）` : ''}</p>}
+              {short > 0 && <p className="mt-2 text-xs font-black text-[#C0705A]">P 幣不夠 目前 {points.toLocaleString('en-US')} P 還差 {short.toLocaleString('en-US')} P{pending > 0 ? `（${pending.toLocaleString('en-US')} P 還在確認中 不能用）` : ''}</p>}
               {err && <p className="mt-2 text-xs font-black text-[#C0705A]">{err}</p>}
               <div className="mt-4 flex gap-2">
                 <button type="button" onClick={() => setPick(null)} className="flex-1 py-2.5 rounded-xl text-sm font-black" style={{ background: C.sand, color: C.ink }}>取消</button>
