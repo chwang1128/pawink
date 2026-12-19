@@ -18,7 +18,7 @@ module.exports = {
         },
       },
       fontFamily: {
-        sans: ['Nunito', '"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', '"PingFang TC"', '"Microsoft JhengHei"', 'sans-serif'],
+        sans: ['var(--font-nunito)', 'var(--font-noto-tc)', '-apple-system', 'BlinkMacSystemFont', '"PingFang TC"', '"Microsoft JhengHei"', 'sans-serif'],
       },
       boxShadow: {
         // 左上光源 暖褐色陰影：上緣高光＋下緣暗部＋底部厚度＋外部柔影
