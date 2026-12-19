@@ -681,8 +681,9 @@ export default function FullMapAIPortal() {
   const [lastKeyword, setLastKeyword] = useState('寵物');
   const [lastSearchMode, setLastSearchMode] = useState<'gps' | 'mapCenter'>('gps');
   const [showSearchHereBtn, setShowSearchHereBtn] = useState(false);
-  // 家長自己拖過地圖：問 AI 沒講地點時才用地圖中心；沒拖過就用定位（搜尋後地圖會自己移動 不能拿來當「家長在看的地方」）
-  const userMovedMapRef = useRef(false);
+  // 問 AI 沒講地點時的搜尋中心：家長自己拖過地圖（用地圖中心）或上一句講過地名（沿用那裡）；
+  // 都沒有就用定位。搜尋後地圖會自己移動 所以不能直接拿地圖中心當「家長在看的地方」
+  const anchorRef = useRef<{ lat: number; lng: number } | 'map' | null>(null);
   // 頁首分類列：放不下時哪一邊還有按鈕（淡出提示） 滑鼠滾輪改成左右滑
   const chipsRef = useRef<HTMLDivElement>(null);
   const [chipsFade, setChipsFade] = useState({ l: false, r: false });
@@ -778,7 +779,7 @@ export default function FullMapAIPortal() {
 
       mapRef.current = map;
 
-      map.addListener('dragend', () => { setShowSearchHereBtn(true); userMovedMapRef.current = true; });
+      map.addListener('dragend', () => { setShowSearchHereBtn(true); anchorRef.current = 'map'; });
       map.addListener('zoom_changed', () => setShowSearchHereBtn(true));
 
       if ('geolocation' in navigator) {
@@ -998,8 +999,10 @@ export default function FullMapAIPortal() {
     const lat = place.geometry.location.lat;
     const lng = place.geometry.location.lng;
     const distanceKm = calculateDistance(fromLat, fromLng, lat, lng); // 離搜尋中心多遠：用來挑卡片
-    // 卡片上顯示的距離：有定位就一律從家長的位置算 搜尋中心移動也不會變
-    const shownKm = userLocation ? calculateDistance(userLocation.lat, userLocation.lng, lat, lng) : distanceKm;
+    // 卡片上顯示的距離：在家長附近搜尋時一律從家長的位置算（搜尋中心移動也不會變）；
+    // 搜別的地方（離家長 5 公里以上）就顯示離搜尋中心多遠 才不會出現排序看起來亂掉
+    const nearMe = !!userLocation && calculateDistance(userLocation.lat, userLocation.lng, fromLat, fromLng) < 5;
+    const shownKm = nearMe ? calculateDistance(userLocation!.lat, userLocation!.lng, lat, lng) : distanceKm;
     return {
       id: place.place_id,
       name: place.name || '寵物服務',
@@ -1113,7 +1116,13 @@ export default function FullMapAIPortal() {
           petProfile: petProfile,
           userLocation: userLocation || null,
           // 目前地圖中心：家長沒說地區時，AI 用這裡推薦（不再反問在哪裡）
-          mapCenter: (() => { if (userLocation && !userMovedMapRef.current) return null; const c = mapRef.current?.getCenter?.(); return c ? { lat: c.lat(), lng: c.lng() } : null; })(),
+          mapCenter: (() => {
+            const a = anchorRef.current;
+            if (a && a !== 'map') return a;
+            if (userLocation && !a) return null;
+            const c = mapRef.current?.getCenter?.();
+            return c ? { lat: c.lat(), lng: c.lng() } : null;
+          })(),
           history: newHistory.slice(1).filter(m => !m.grounding).map(m => ({ 
             role: m.sender === 'ai' ? 'model' : 'user', 
             content: m.text 
@@ -1135,6 +1144,8 @@ export default function FullMapAIPortal() {
         const finalKeyword = chatData.keyword || text;
         const targetLat = chatData.targetLocation?.lat || null;
         const targetLng = chatData.targetLocation?.lng || null;
+        // 講了地名：記住這裡 下一句沒講地點時沿用
+        if (chatData.namedArea && targetLat !== null && targetLng !== null) anchorRef.current = { lat: targetLat, lng: targetLng };
 
         const latestStores = await searchGooglePlaces(finalKeyword, 'gps', targetLat, targetLng, true, {
           category: chatData.category || null,
@@ -1416,7 +1427,7 @@ export default function FullMapAIPortal() {
   };
 
   const handleReturnToLocation = () => {
-    userMovedMapRef.current = false; // 回到定位：之後問 AI 沒講地點就用定位
+    anchorRef.current = null; // 回到定位：之後問 AI 沒講地點就用定位
     const lat = userLocation?.lat || 25.0330;
     const lng = userLocation?.lng || 121.5434;
     if (mapRef.current) {
@@ -1455,8 +1466,8 @@ export default function FullMapAIPortal() {
       {/* 2. 頂部 Header */}
       {/* 頁首三區：品牌｜找服務（分類底座）｜我的（簽到 P 幣 毛孩 帳號 底座） */}
       {/* 桌機：左邊這層用 md:contents 拆開 讓品牌 分類 我的成為頁首的三個直屬區塊 平均分開 */}
-      <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start md:items-center md:gap-6 pointer-events-none">
-        <div className="flex flex-col space-y-3 shrink-0 md:contents">
+      <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start md:gap-6 pointer-events-none">
+        <div className="flex flex-col space-y-3 md:space-y-0 shrink-0 md:contents">
           
           <div className={`${glassmorphism} px-2.5 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-1.5 md:space-x-3 pointer-events-auto self-start shrink-0 border border-[#E8D4BC]`}>
             <div className="w-7 h-7 md:w-9 md:h-9 relative flex items-center justify-center shrink-0">

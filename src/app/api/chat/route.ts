@@ -260,6 +260,8 @@ export async function POST(req: Request) {
       category,
       openNow,
       targetLocation,
+      // 家長這次有講地名：前端記住 之後沒講地點的追問沿用這裡
+      namedArea: !!targetArea,
       scope,
       // AI 查證（Grounding）：緊急情況不用（Google 條款禁止用於緊急應變等高風險用途）
       grounding: urgent
