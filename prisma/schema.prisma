@@ -33,6 +33,7 @@ model User {
   placeReports  PlaceReport[]
   reportFlags   PlaceReportFlag[]
   pointLedger   PointLedger[]
+  pointLots     PointLot[]
   pets          Pet[]
   virtualPets   VirtualPet[]
   inventory     Inventory[]
@@ -201,6 +202,20 @@ model PlaceReport {
 
   @@unique([placeId, voterKey, question])
   @@index([placeId])
+}
+
+// 點數批次（12 個月到期）：每次多出來的點數記成一批 花點數先扣最早到期的
+// 不變式：同一個使用者所有批次的 remaining 加起來 = User.points
+model PointLot {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int      // 這一批原本多少點
+  remaining Int      // 還剩多少點
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
 }
 
 // 點數異動紀錄（每一次加點、扣點都留紀錄，方便查帳與防刷）

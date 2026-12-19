@@ -27,9 +27,10 @@ async function fetchDetail(limit = 50): Promise<Detail | null> {
   } catch { return null; }
 }
 
-export default function PointsPill({ coins, pending, onOpenShop, className = '' }: {
+export default function PointsPill({ coins, pending, expiring, onOpenShop, className = '' }: {
   coins: number;
   pending: number;
+  expiring?: { amount: number; date: string | null };
   onOpenShop?: () => void;
   className?: string;
 }) {
@@ -41,6 +42,19 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
   const [toast, setToast] = useState<string | null>(null);
   const prev = useRef<{ coins: number; pending: number } | null>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const exp = expiring && expiring.amount > 0 && expiring.date ? expiring : null;
+  const expText = exp ? `${fmt(Math.min(exp.amount, coins))} P 將在 ${exp.date!.slice(5).replace('-', '/')} 到期 可以去商店換東西` : '';
+
+  // 快到期：每天第一次打開網站提醒一次（記在這台瀏覽器）
+  useEffect(() => {
+    if (!exp || coins <= 0) return;
+    const key = `pawink.expireNotice.${new Date().toISOString().slice(0, 10)}`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* 無痕模式 照樣提醒 */ }
+    setToast(`你有 ${expText}`);
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exp?.amount, exp?.date]);
 
   // 餘額或確認中點數變動：膠囊跳一下＋小提示說明原因
   useEffect(() => {
@@ -92,13 +106,14 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
         <button
           type="button"
           onClick={openDetail}
-          aria-label={`P 幣餘額 ${fmt(coins)}${pending > 0 ? `，另有 ${fmt(pending)} 確認中` : ''}，查看明細`}
+          aria-label={`P 幣餘額 ${fmt(coins)}${pending > 0 ? `，另有 ${fmt(pending)} 確認中` : ''}${exp ? `，${expText}` : ''}，查看明細`}
           title="查看 P 幣明細"
           className={`relative flex items-center gap-1 md:gap-1.5 h-9 md:h-10 px-2 md:px-3.5 rounded-full bg-[#FFFDF9]/95 backdrop-blur-2xl ring-1 shadow-[0_8px_30px_rgba(74,66,61,0.06)] hover:bg-[#F7F2EA] transition-all duration-300 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${pulse ? 'scale-110 ring-2 ring-[#D4AF37] bg-[#FFF4DC]' : 'ring-[#E8DFD8]'}`}
         >
           <img src="/pet/shop/coin.webp" alt="" className="w-4 h-4 md:w-5 md:h-5 object-contain" draggable={false} />
           <span className="font-black text-[13px] md:text-[15px] text-[#B88746] tabular-nums whitespace-nowrap">P {fmt(coins)}</span>
           {pending > 0 && <span className="hidden md:inline text-[11px] font-bold text-[#A67C52] whitespace-nowrap">＋{fmt(pending)} 確認中</span>}
+          {exp && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E0574A] ring-2 ring-[#FFFDF9]" aria-hidden="true" />}
         </button>
       </div>
 
@@ -139,6 +154,9 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
                 </div>
               </div>
             </div>
+            {exp && (
+              <div className="shrink-0 mx-5 mt-3 rounded-2xl bg-[#FDECEA] text-[#B4382B] px-3 py-2 text-xs font-black">⏰ {expText}</div>
+            )}
             <div className="flex-1 overflow-y-auto px-5 py-2">
               {loading && <p className="py-6 text-center text-sm font-bold text-[#A67C52]">讀取中…</p>}
               {!loading && failed && <p className="py-6 text-center text-sm font-bold text-[#C0705A]">讀不到明細 等一下再試</p>}
@@ -158,7 +176,7 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
               )}
             </div>
             <div className="shrink-0 px-5 py-3 border-t border-[#E8DFD8] flex items-center justify-between gap-3">
-              <p className="text-[11px] leading-relaxed text-[#A67C52]">列出最近 50 筆 回報店家的點數 7 天後才入帳 確認中的還不能用</p>
+              <p className="text-[11px] leading-relaxed text-[#A67C52]">點數拿到後 12 個月到期 先用先到期的 列出最近 50 筆 回報店家的點數 7 天後才入帳</p>
               {onOpenShop && (
                 <button type="button" onClick={() => { setOpen(false); onOpenShop(); }} className="shrink-0 px-4 py-2 rounded-xl text-sm font-black text-white bg-[#B88746]">去商店</button>
               )}
