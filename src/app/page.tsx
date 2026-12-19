@@ -1214,7 +1214,8 @@ export default function FullMapAIPortal() {
       const added = await findOffListStores(rows, g.radiusKm, lat, lng);
       if (gid !== groundingSeq.current) return; // 已經開始新的搜尋
       const seen = new Set(allStoresRef.current.map(st => st.id));
-      const fresh = added.stores.filter(st => !seen.has(st.id));
+      // 兩筆 AI 結果可能查到同一家：邊加邊記 避免重複卡片
+      const fresh = added.stores.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
       if (fresh.length) allStoresRef.current = [...allStoresRef.current, ...fresh];
       setAiOffList(added.missing);
       condEvidenceRef.current.maps = result?.maps?.rows || [];
@@ -1244,7 +1245,10 @@ export default function FullMapAIPortal() {
         if (!res.ok) return null;
         const list: any[] = (await res.json()).results || [];
         const hit = list.find(x => (r.placeIds.length ? r.placeIds.includes(x.place_id) : sameStore(r.name, String(x.name || ''))));
-        return hit ? placeToStore(hit, lat, lng) : null;
+        if (!hit) return null;
+        // Google 的範圍只是偏好不是硬限制：太遠的同名店不算（AI 被要求只列範圍內的店）
+        const st = placeToStore(hit, lat, lng);
+        return (st.distanceKm ?? 0) <= radiusKm * 1.5 ? st : null;
       } catch {
         return null;
       }

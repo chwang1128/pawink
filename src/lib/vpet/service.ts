@@ -55,7 +55,7 @@ export async function rewardStatus(userId: string) {
     checkinStreak(userId),
     prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: 'weekly_login', refId: weekKeyTW(now) } } }),
     prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: 'daily_care', refId: today } } }),
-    prisma.petCareEvent.findMany({ where: { userId, dayKey: today }, select: { type: true } }),
+    prisma.petCareEvent.findMany({ where: { userId, dayKey: today }, select: { type: true, sku: true } }),
     prisma.placeReport.count({ where: { userId, createdAt: { gte: todayStartTW() } } }),
     prisma.pointLedger.aggregate({ where: { userId, reason: 'report', status: { in: ['pending', 'granted'] }, createdAt: { gte: todayStartTW() } }, _sum: { amount: true } }),
   ]);
@@ -66,7 +66,8 @@ export async function rewardStatus(userId: string) {
     // 下一次簽到是連續第幾天（1–7 循環）可得的點數
     nextCheckin: CHECKIN_POINTS + (STREAK_BONUS[(streak.streak % 7) + 1] ?? 0),
     weeklyClaimed: !!weekly,
-    care: { feed: did('feed') || did('use'), pet: did('pet'), play: did('play'), report: reportedToday > 0, claimed: !!careClaimed },
+    // 餵食：免費飼料 或 用了食物類（罐罐 零食）；洗澡球之類的不算
+    care: { feed: did('feed') || todayEvents.some(e => e.type === 'use' && ['food', 'treat'].includes(ITEM_BY_SKU[e.sku ?? '']?.category ?? '')), pet: did('pet'), play: did('play'), report: reportedToday > 0, claimed: !!careClaimed },
     // 今天回報店家還能拿幾點（每天上限）
     reportPointsLeft: Math.max(0, DAILY_REPORT_POINTS_CAP - (reportEarned._sum.amount ?? 0)),
   };
