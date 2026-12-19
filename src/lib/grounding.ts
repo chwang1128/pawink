@@ -51,7 +51,8 @@ function conditionRule(features: string[], sourceName: string) {
     `- 符合＝${sourceName}明確提到有這個條件`,
     `- 不符合＝${sourceName}明確提到相反的情況（例如條件是不關籠，來源說會關籠）`,
     `- 沒提到＝${sourceName}沒有說`,
-    '只列至少一個條件是「符合」或「不符合」的店。',
+    // 卡片會把 AI 回答提到的店（Google 地圖地點 ID）排在前面：只提符合的店 避免把不符合的店推到前面
+    '只列至少一個條件是「符合」的店，而且沒有任何條件是「不符合」；不符合的店不要提到店名。',
     `如果都沒有店提到這些條件，只回一句：「${sourceName}中，這附近的店家沒有明確提到${f}。」`,
   ].join('\n');
 }
@@ -116,7 +117,3 @@ export function parseSearch(data: any, features: string[] = []): GroundingResult
   const html = gm?.searchEntryPoint?.renderedContent;
   return { text, sources, suggestionsHtml: typeof html === 'string' && html ? html : null };
 }
-
-// 「只回一句：沒有明確提到」的情況，前端收成一行小字
-export const isNothingFound = (text: string) => /沒有明確提到/.test(text) && text.length < 80;
-

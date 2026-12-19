@@ -1780,8 +1780,8 @@ export default function FullMapAIPortal() {
         {wantedConds.length > 0 && (
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
             {/* 最重要的放最前面：窄的時候後面會被截掉 */}
-            <span className="truncate" title="AI 查證提到：Google 地圖查證的回答裡有提到這家（條件是否符合請看對話裡 AI 的原文）；飼主回報符合：去過的飼主回報有這個條件">
-              <b className="font-black">AI 查證提到 {displayedStores.filter(st => st.aiMentioned).length} 家</b>・飼主回報符合 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家（{wantedConds.join('＋')}）・共 {displayedStores.length} 家
+            <span className="truncate" title="AI 回答提到：AI 依 Google 地圖查證時的回答裡有提到這家（內容請看對話裡 AI 的原文）；飼主回報符合：去過的飼主回報有這個條件">
+              <b className="font-black">AI 回答提到 {displayedStores.filter(st => st.aiMentioned).length} 家</b>・飼主回報符合 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家（{wantedConds.join('＋')}）・共 {displayedStores.length} 家
             </span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
