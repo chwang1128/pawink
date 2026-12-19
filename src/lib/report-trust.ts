@@ -6,6 +6,7 @@
 // - 點數先「確認中」，7 天後結算：只要相反答案沒有形成多數（2/3），就入帳；
 //   回報人數不足或意見分歧都算入帳，避免冷門店家的回報者永遠拿不到點
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { syncPointLots, expiringSoon } from '@/lib/point-lots';
 import { ANON_WEIGHT, FLAG_WINDOW_DAYS, FLAGS_TO_WARN, MIN_REPORTS_FOR_CONCLUSION, MIN_REPORTS_TO_OVERTURN, ON_SITE_WEIGHT, SETTLE_BATCH } from '@/lib/report-questions';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -111,9 +112,17 @@ export async function settlePendingPoints(db: PrismaClient, userId: string): Pro
 
 export async function pointsSummary(db: PrismaClient, userId: string) {
   await settlePendingPoints(db, userId);
+  // 12 個月到期：對帳批次並扣掉到期的點數（失敗不影響讀點數）
+  let expiring = { amount: 0, date: null as string | null };
+  try {
+    await syncPointLots(db, userId);
+    expiring = await expiringSoon(db, userId);
+  } catch (e: any) {
+    console.error('[points] 到期對帳失敗', e?.message);
+  }
   const me = await db.user.findUnique({ where: { id: userId }, select: { points: true } });
   const pending = await db.pointLedger.aggregate({ where: { userId, status: 'pending' }, _sum: { amount: true } });
-  return { points: me?.points ?? 0, pending: pending._sum.amount ?? 0 };
+  return { points: me?.points ?? 0, pending: pending._sum.amount ?? 0, expiring };
 }
 
 // 未登入時的回報，在登入後移到帳號底下（不補發點數）。已用帳號回答過的同一題，以帳號的答案為準。

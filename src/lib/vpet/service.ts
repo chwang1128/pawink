@@ -2,6 +2,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { pointsSummary } from '@/lib/report-trust';
+import { syncPointLots } from '@/lib/point-lots';
 import {
   ITEM_BY_SKU, STARTER_SKUS, FREE_FEED_PER_DAY, FREE_FEED_EFFECT, PET_EFFECT, COOLDOWN_MIN,
   ACTIONS_PER_MINUTE, DAILY_XP_CAP, CHECKIN_POINTS, STREAK_BONUS, WEEKLY_LOGIN_POINTS, DAILY_CARE_POINTS, headKeyFor,
@@ -178,6 +179,8 @@ export async function buy(userId: string, sku: string, qty: number, requestId: s
   const total = item.price * n;
   // 耐久品一個帳號只能買一次：用固定的 refId，重複購買會撞唯一鍵
   const refId = item.consumable ? `req:${requestId}` : `item:${sku}`;
+  // 先把到期的點數扣掉 才不會用到已經過期的點數
+  await syncPointLots(prisma, userId).catch(() => {});
   try {
     await prisma.$transaction(async (tx) => {
       if (!item.consumable) {
@@ -201,6 +204,8 @@ export async function buy(userId: string, sku: string, qty: number, requestId: s
     }
     throw e;
   }
+  // 買完馬上對帳：扣掉的點數先從最早到期的批次扣 免得之後又拿到點數時一扣一加抵銷 讓新點數沿用舊的到期日
+  await syncPointLots(prisma, userId).catch(() => {});
   return { replay: false, bought: n, spent: total };
 }
 

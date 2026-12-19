@@ -22,6 +22,7 @@ const REASON: Record<string, string> = {
   profile: '補齊毛孩檔案',
   birthday: '毛孩生日禮',
   anniversary: '到家紀念日禮',
+  expire: '點數到期',
 };
 
 function labelOf(reason: string, refId: string | null) {

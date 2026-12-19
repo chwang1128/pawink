@@ -217,6 +217,8 @@ export default function FullMapAIPortal() {
   const [coins, setCoins] = useState<number | null>(null);
   // 確認中的點數（飼主回報後 7 天才入帳）
   const [pendingCoins, setPendingCoins] = useState(0);
+  // 30 天內會到期的點數（第 3 批）
+  const [expiringCoins, setExpiringCoins] = useState<{ amount: number; date: string | null }>({ amount: 0, date: null });
   const [shopOpen, setShopOpen] = useState(false);
   const [shopTab, setShopTab] = useState<'use' | 'toy' | 'wear' | undefined>(undefined);
   // 新的搜尋結果出來時，卡片列捲回最左邊（不然會停在上一次滑到的位置，第一張被切掉）
@@ -273,7 +275,7 @@ export default function FullMapAIPortal() {
   // ---- 帳號與寵物檔案存檔 ----
   const { data: session, status: authStatus } = useSession();
   const refreshPoints = () =>
-    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); }).catch(() => {});
+    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); if (j.expiring) setExpiringCoins(j.expiring); }).catch(() => {});
   useEffect(() => {
     if (authStatus !== 'authenticated') { setCoins(null); setCelebrations([]); return; }
     fetch('/api/celebrations').then(r => r.json()).then(j => setCelebrations(Array.isArray(j.items) ? j.items : [])).catch(() => {});
@@ -1335,7 +1337,7 @@ export default function FullMapAIPortal() {
         {/* 右側：P 幣餘額（登入後）＋寵物生命檔案卡按鈕 */}
         <div className="flex items-center space-x-1.5 md:space-x-2 pointer-events-auto min-w-0">
           {coins !== null && (
-            <PointsPill coins={coins} pending={pendingCoins} onOpenShop={() => { setShopTab(undefined); setShopOpen(true); }} />
+            <PointsPill coins={coins} pending={pendingCoins} expiring={expiringCoins} onOpenShop={() => { setShopTab(undefined); setShopOpen(true); }} />
           )}
           <button 
             onClick={() => {
