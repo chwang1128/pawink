@@ -681,6 +681,8 @@ export default function FullMapAIPortal() {
   const [lastKeyword, setLastKeyword] = useState('寵物');
   const [lastSearchMode, setLastSearchMode] = useState<'gps' | 'mapCenter'>('gps');
   const [showSearchHereBtn, setShowSearchHereBtn] = useState(false);
+  // 家長自己拖過地圖：問 AI 沒講地點時才用地圖中心；沒拖過就用定位（搜尋後地圖會自己移動 不能拿來當「家長在看的地方」）
+  const userMovedMapRef = useRef(false);
   // 頁首分類列：放不下時哪一邊還有按鈕（淡出提示） 滑鼠滾輪改成左右滑
   const chipsRef = useRef<HTMLDivElement>(null);
   const [chipsFade, setChipsFade] = useState({ l: false, r: false });
@@ -776,7 +778,7 @@ export default function FullMapAIPortal() {
 
       mapRef.current = map;
 
-      map.addListener('dragend', () => setShowSearchHereBtn(true));
+      map.addListener('dragend', () => { setShowSearchHereBtn(true); userMovedMapRef.current = true; });
       map.addListener('zoom_changed', () => setShowSearchHereBtn(true));
 
       if ('geolocation' in navigator) {
@@ -995,7 +997,9 @@ export default function FullMapAIPortal() {
       : 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=600&q=80';
     const lat = place.geometry.location.lat;
     const lng = place.geometry.location.lng;
-    const distanceKm = calculateDistance(fromLat, fromLng, lat, lng);
+    const distanceKm = calculateDistance(fromLat, fromLng, lat, lng); // 離搜尋中心多遠：用來挑卡片
+    // 卡片上顯示的距離：有定位就一律從家長的位置算 搜尋中心移動也不會變
+    const shownKm = userLocation ? calculateDistance(userLocation.lat, userLocation.lng, lat, lng) : distanceKm;
     return {
       id: place.place_id,
       name: place.name || '寵物服務',
@@ -1009,7 +1013,7 @@ export default function FullMapAIPortal() {
       primaryType: typeof place.primaryType === 'string' ? place.primaryType : null,
       locToken: typeof place.locToken === 'string' ? place.locToken : undefined,
       distanceKm,
-      distanceText: distanceKm < 1 ? `${Math.round(distanceKm * 1000)}m` : `${distanceKm.toFixed(1)}km`,
+      distanceText: shownKm < 1 ? `${Math.round(shownKm * 1000)}m` : `${shownKm.toFixed(1)}km`,
     };
   };
 
@@ -1109,7 +1113,7 @@ export default function FullMapAIPortal() {
           petProfile: petProfile,
           userLocation: userLocation || null,
           // 目前地圖中心：家長沒說地區時，AI 用這裡推薦（不再反問在哪裡）
-          mapCenter: (() => { const c = mapRef.current?.getCenter?.(); return c ? { lat: c.lat(), lng: c.lng() } : null; })(),
+          mapCenter: (() => { if (userLocation && !userMovedMapRef.current) return null; const c = mapRef.current?.getCenter?.(); return c ? { lat: c.lat(), lng: c.lng() } : null; })(),
           history: newHistory.slice(1).filter(m => !m.grounding).map(m => ({ 
             role: m.sender === 'ai' ? 'model' : 'user', 
             content: m.text 
@@ -1225,62 +1229,95 @@ export default function FullMapAIPortal() {
       : prev.filter(m => m.gid !== gid));
     // 手機版搜尋後對話框會收起：用 AI 按鈕旁的提醒泡泡告訴家長查證好了
     if (ok && window.innerWidth < 768) setAiPeek('🔍 AI 查證好了：Google 地圖評論與網路上的飼主分享，點這裡看');
+    if (gid !== groundingSeq.current) return; // 已經開始新的搜尋
+    // AI 查證提到的店要出現在列表裡（兩邊是分開查的：列表是 Google 地點搜尋 AI 查證是 Gemini 自己挑店）
+    // Google 地圖來源有地點 ID：直接查那個地點補進來；網路分享只有店名：有條件時才用店名查
+    const citedIds = result?.maps?.citedPlaceIds || [];
+    const rows = g.features.length ? [...(result?.maps?.rows || []), ...(result?.search?.rows || [])] : [];
+    const added = await findOffListStores(citedIds, rows, g.radiusKm, lat, lng);
+    if (gid !== groundingSeq.current) return;
+    const seen = new Set(allStoresRef.current.map(st => st.id));
+    // 兩筆 AI 結果可能查到同一家：邊加邊記 避免重複卡片
+    const fresh = added.stores.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
     // 地圖上：AI 查證有引用到的店加小標記
-    const cited = new Set(result?.maps?.citedPlaceIds || []);
-    if (cited.size) {
-      const mark = (s: Store) => (cited.has(s.id) ? { ...s, aiMentioned: true } : s);
-      setStores(prev => prev.map(mark));
-      setDisplayedStores(prev => prev.map(mark));
-    }
-    // 有條件時：AI 查證逐家逐條件的判斷，併進卡片標示並重新排序
-    if (g.features.length && gid === groundingSeq.current) {
-      const rows = [...(result?.maps?.rows || []), ...(result?.search?.rows || [])];
-      // AI 說符合、但不在地圖搜尋結果裡的店：用店名到 Google 地點搜尋找出來補進列表
-      // （兩邊是分開查的：列表是 Google 地點搜尋 AI 查證是 Gemini 自己挑店 不補的話對話說符合 列表卻算不到）
-      const added = await findOffListStores(rows, g.radiusKm, lat, lng);
-      if (gid !== groundingSeq.current) return; // 已經開始新的搜尋
-      const seen = new Set(allStoresRef.current.map(st => st.id));
-      // 兩筆 AI 結果可能查到同一家：邊加邊記 避免重複卡片
-      const fresh = added.stores.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
-      if (fresh.length) allStoresRef.current = [...allStoresRef.current, ...fresh];
+    const cited = new Set([...citedIds, ...fresh.map(st => st.id)]);
+    const mark = (st: Store) => (cited.has(st.id) ? { ...st, aiMentioned: true } : st);
+    allStoresRef.current = [...allStoresRef.current, ...fresh].map(mark);
+    if (g.features.length) {
+      // 有條件：AI 查證逐家逐條件的判斷，併進卡片標示並重新排序（符合的店會補進卡片）
       setAiOffList(added.missing);
       condEvidenceRef.current.maps = result?.maps?.rows || [];
       condEvidenceRef.current.web = result?.search?.rows || [];
       setCheckPending(n => Math.max(0, n - 1));
       applyChecks(g.features);
+    } else if (cited.size) {
+      // 沒條件：AI 提到的店排到卡片最前面 卡片和對話說的是同一批店
+      const all = allStoresRef.current;
+      setStores(all);
+      setDisplayedStores(prev => {
+        const aiStores = all.filter(st => cited.has(st.id)).slice(0, 5);
+        const rest = prev.filter(st => !cited.has(st.id));
+        return [...aiStores, ...rest].slice(0, Math.max(5, prev.length));
+      });
     }
   };
 
-  // AI 查證提到、而且至少一個條件「符合」的店 如果列表裡沒有 就用店名查 Google 地點（最多 3 家）
-  // 地圖來源的那一行有地點 ID：只認同一個地點；網路分享只有店名：名稱要對得上
-  const findOffListStores = async (rows: GroundRow[], radiusKm: number, lat: number, lng: number): Promise<{ stores: Store[]; missing: number }> => {
+  // 找出 AI 查證提到、但不在列表裡的店，查 Google 地點補進來
+  // citedIds：Google 地圖來源引用到的地點（沒條件時就是 AI 推薦的店）
+  // rows：有條件時逐家判斷的每一行；至少一個條件「符合」才補 只有店名的用店名查
+  // missing：AI 說符合、但在 Google 地圖上找不到 或離太遠的店數
+  const findOffListStores = async (citedIds: string[], rows: GroundRow[], radiusKm: number, lat: number, lng: number): Promise<{ stores: Store[]; missing: number }> => {
     const known = allStoresRef.current;
-    const inList = (r: GroundRow) => known.some(st => (r.placeIds.length ? r.placeIds.includes(st.id) : sameStore(r.name, st.name)));
-    const wanted: GroundRow[] = [];
-    for (const r of rows) {
-      if (!Object.values(r.conds).some(v => v === 'yes') || inList(r)) continue;
-      if (wanted.some(w => (r.placeIds.length && r.placeIds.some(id => w.placeIds.includes(id))) || sameStore(w.name, r.name))) continue;
-      wanted.push(r);
+    const inListById = (ids: string[]) => known.some(st => ids.includes(st.id));
+    const inListByName = (name: string) => known.some(st => sameStore(name, st.name));
+    const near = (st: Store) => (st.distanceKm ?? 0) <= radiusKm * 1.5; // Google 的範圍只是偏好 太遠的不算
+
+    // 1. 有地點 ID 的：沒條件時是全部引用到的店 有條件時是說符合的那幾行
+    const yesRows = rows.filter(r => Object.values(r.conds).some(v => v === 'yes'));
+    const idRows = yesRows.filter(r => r.placeIds.length);
+    const wantIds = Array.from(new Set(
+      rows.length ? idRows.filter(r => !inListById(r.placeIds)).map(r => r.placeIds[0]) : citedIds.filter(id => !inListById([id])),
+    )).slice(0, 5);
+    // 2. 只有店名的（網路分享）
+    const nameRows: GroundRow[] = [];
+    for (const r of yesRows) {
+      if (r.placeIds.length || inListByName(r.name)) continue;
+      if (nameRows.some(w => sameStore(w.name, r.name))) continue;
+      nameRows.push(r);
     }
-    if (!wanted.length) return { stores: [], missing: 0 };
-    const picked = wanted.slice(0, 3);
-    const found = await Promise.all(picked.map(async r => {
+
+    const byId = async (): Promise<Store[]> => {
+      if (!wantIds.length) return [];
+      try {
+        const res = await fetch('/api/places/by-ids', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: wantIds }) });
+        if (!res.ok) return [];
+        const list: any[] = (await res.json()).results || [];
+        return list.map(x => placeToStore(x, lat, lng)).filter(near);
+      } catch {
+        return [];
+      }
+    };
+    const byName = (r: GroundRow) => (async (): Promise<Store | null> => {
       try {
         const q = new URLSearchParams({ keyword: r.name.slice(0, 60), lat: String(lat), lng: String(lng), radius: String(Math.round(Math.min(radiusKm, 20) * 1000)) });
         const res = await fetch(`/api/places?${q}`);
         if (!res.ok) return null;
         const list: any[] = (await res.json()).results || [];
-        const hit = list.find(x => (r.placeIds.length ? r.placeIds.includes(x.place_id) : sameStore(r.name, String(x.name || ''))));
+        const hit = list.find(x => sameStore(r.name, String(x.name || '')));
         if (!hit) return null;
-        // Google 的範圍只是偏好不是硬限制：太遠的同名店不算（AI 被要求只列範圍內的店）
         const st = placeToStore(hit, lat, lng);
-        return (st.distanceKm ?? 0) <= radiusKm * 1.5 ? st : null;
+        return near(st) ? st : null;
       } catch {
         return null;
       }
-    }));
-    const stores = found.filter((x): x is Store => !!x);
-    return { stores, missing: wanted.length - stores.length };
+    })();
+    const [idStores, nameStores] = await Promise.all([byId(), Promise.all(nameRows.slice(0, 3).map(byName))]);
+    const stores = [...idStores, ...nameStores.filter((x): x is Store => !!x)];
+    // 有條件時才算「對不到」：說符合的店 最後還是不在列表（也不是剛補進來的）
+    const all = [...known, ...stores];
+    const unresolved = yesRows.filter(r => !all.some(st => (r.placeIds.length ? r.placeIds.includes(st.id) : sameStore(r.name, st.name))));
+    const missing = unresolved.filter((r, i) => unresolved.findIndex(o => sameStore(o.name, r.name) || o.name === r.name) === i).length; // 地圖與網路講到同一家只算一次
+    return { stores, missing };
   };
 
   // 依兩種證據算出每家店每個條件的狀態，再排序：全部符合 > 部分符合 > 未查證 > 說法不一 > 不符合
@@ -1379,6 +1416,7 @@ export default function FullMapAIPortal() {
   };
 
   const handleReturnToLocation = () => {
+    userMovedMapRef.current = false; // 回到定位：之後問 AI 沒講地點就用定位
     const lat = userLocation?.lat || 25.0330;
     const lng = userLocation?.lng || 121.5434;
     if (mapRef.current) {
@@ -1792,7 +1830,10 @@ export default function FullMapAIPortal() {
         {/* 條件查證摘要：共幾家、幾家已查證符合 */}
         {wantedConds.length > 0 && (
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
-            <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）{aiOffList > 0 ? `・AI 另提到 ${aiOffList} 家 在 Google 地圖上對不到` : ''}・Pawink 查證排序</span>
+            {/* 最重要的放最前面：窄的時候後面會被截掉 */}
+            <span className="truncate" title={`Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性${aiOffList > 0 ? `；AI 另提到 ${aiOffList} 家在 Google 地圖上查不到，沒有列入` : ''}`}>
+              <b className="font-black">{displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家查證符合</b>（{wantedConds.join('＋')}）・共 {displayedStores.length} 家{aiOffList > 0 ? `・另 ${aiOffList} 家地圖查無` : ''}・Pawink 查證排序
+            </span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
         )}
