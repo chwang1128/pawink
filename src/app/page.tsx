@@ -457,7 +457,7 @@ export default function FullMapAIPortal() {
             onChange={e => setWeightInput(e.target.value)}
             placeholder="例如 10.5"
             aria-label="這次量到的體重（公斤）"
-            className="w-24 bg-white border border-[#E8DFD8] rounded-lg px-2 py-1.5 text-xs font-bold text-[#38312D] outline-none"
+            className="w-24 bg-white border border-[#E8D4BC] rounded-lg px-2 py-1.5 text-xs font-bold text-[#42291C] outline-none"
           />
         ) : (
           <input
@@ -466,14 +466,14 @@ export default function FullMapAIPortal() {
             max={today}
             onChange={e => setTaskDates(d => ({ ...d, [task]: e.target.value }))}
             aria-label={`${verb}的日期`}
-            className="w-[132px] bg-white/80 border border-black/10 rounded-lg px-2 py-1 text-xs font-bold text-[#38312D] outline-none"
+            className="w-[132px] bg-white/80 border border-black/10 rounded-lg px-2 py-1 text-xs font-bold text-[#42291C] outline-none"
           />
         )}
         <button
           type="button"
           disabled={taskBusy !== null}
           onClick={() => doHealthTask(task)}
-          className="flex-1 whitespace-nowrap rounded-lg bg-[#38312D] text-white text-xs font-black px-2 py-1.5 disabled:opacity-50 active:scale-95"
+          className="flex-1 whitespace-nowrap rounded-lg bg-[#42291C] text-white text-xs font-black px-2 py-1.5 disabled:opacity-50 active:scale-95"
         >
           {taskBusy === task ? '記錄中…' : task === 'weight' ? '回報' : '記錄完成'}
           {st?.canEarn ? ` +${st.points} P` : ''}
@@ -700,9 +700,23 @@ export default function FullMapAIPortal() {
         streetViewControl: false,
         fullscreenControl: false,
         clickableIcons: false,
+        // 黏土風暖米色地圖：讓柴犬 圖釘 奶油色面板跟底圖融在一起
         styles: [
           { featureType: "poi", stylers: [{ visibility: "off" }] },
-          { featureType: "transit", stylers: [{ visibility: "off" }] }
+          { featureType: "transit", stylers: [{ visibility: "off" }] },
+          { elementType: "geometry", stylers: [{ color: "#F8F3EB" }] },
+          { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: "#EFE6DA" }] },
+          { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#FFFDF8" }] },
+          { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#E3D3BF" }] },
+          { featureType: "road.arterial", elementType: "geometry.fill", stylers: [{ color: "#F6E9D6" }] },
+          { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#EAD4B6" }] },
+          { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#DDBB92" }] },
+          { featureType: "water", elementType: "geometry", stylers: [{ color: "#C9E4EA" }] },
+          { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#EEF0DF" }] },
+          { elementType: "labels.text.fill", stylers: [{ color: "#604D41" }] },
+          { elementType: "labels.text.stroke", stylers: [{ color: "#FFFDF8" }, { weight: 3 }] },
+          { featureType: "administrative", elementType: "labels.text.fill", stylers: [{ color: "#42291C" }] },
+          { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] }
         ]
       });
 
@@ -740,7 +754,7 @@ export default function FullMapAIPortal() {
                 this.div.innerHTML = `
                   <div class="relative flex items-center justify-center w-8 h-8 cursor-pointer">
                     <span class="absolute inline-flex w-full h-full rounded-full opacity-60 animate-ping bg-amber-500"></span>
-                    <span class="relative inline-flex w-4 h-4 text-white rounded-full bg-[#B88746] border-[2.5px] border-white shadow-[0_0_12px_rgba(184,135,70,0.5)]"></span>
+                    <span class="relative inline-flex w-4 h-4 text-[#42291C] rounded-full bg-[#F6B55F] border-[2.5px] border-white shadow-[0_0_12px_rgba(184,135,70,0.5)]"></span>
                   </div>
                 `;
                 const panes = this.getPanes();
@@ -815,18 +829,20 @@ export default function FullMapAIPortal() {
         || displayedStores.some(ds => ds.id === store.id)
         || (displayedStores.length === 0 && featuredStores.some(fs => fs.id === store.id));
       
-      const pinColor = isSelected ? '#E07A5F' : '#B88746';
+      const pinColor = isSelected ? '#F4A18F' : '#F6B55F';
       const scale = isSelected ? 1.2 : 1.0;
       const width = 36 * scale;
       const height = 44 * scale;
 
       const innerContent = isSelected 
-        ? `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
-        : `<path d="M12 2a3 3 0 0 0-3 3v1a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 8a2 2 0 0 0-2 2v1a2 2 0 0 0 4 0v-1a2 2 0 0 0-2-2ZM5 8a2 2 0 0 0-2 2v1a2 2 0 0 0 4 0v-1a2 2 0 0 0-2-2ZM12 10a6 6 0 0 0-6 6v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a6 6 0 0 0-6-6Z" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        ? `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="#5A3417" stroke="#5A3417" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="M12 2a3 3 0 0 0-3 3v1a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 8a2 2 0 0 0-2 2v1a2 2 0 0 0 4 0v-1a2 2 0 0 0-2-2ZM5 8a2 2 0 0 0-2 2v1a2 2 0 0 0 4 0v-1a2 2 0 0 0-2-2ZM12 10a6 6 0 0 0-6 6v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a6 6 0 0 0-6-6Z" fill="none" stroke="#5A3417" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
 
       const fullSvg = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 36 44">
-          <path d="M18 42 L 11 30 A 14 14 0 1 1 25 30 Z" fill="${pinColor}" stroke="#FFFFFF" stroke-width="2.5"/>
+          <path d="M18 42 L 11 30 A 14 14 0 1 1 25 30 Z" fill="${pinColor}" stroke="#FFFDF8" stroke-width="2.5"/>
+          <path d="M18 42 L 11 30 A 14 14 0 1 1 25 30 Z" fill="none" stroke="#814819" stroke-opacity=".25" stroke-width="1"/>
+          <ellipse cx="13" cy="10" rx="5" ry="3" fill="#FFFFFF" fill-opacity=".45"/>
           <g transform="translate(6, 4)">
             ${innerContent}
           </g>
@@ -1281,7 +1297,8 @@ export default function FullMapAIPortal() {
   };
 
 
-  const glassmorphism = "bg-[#FFFDF9]/90 backdrop-blur-2xl ring-1 ring-[#E8DFD8] shadow-[0_8px_30px_rgba(74,66,61,0.06)]";
+  // 黏土風：不透明奶油底＋杏仁邊＋軟軟鼓鼓的立體陰影
+  const glassmorphism = "bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-soft";
   const hideScrollbarStyle = `
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -1303,31 +1320,31 @@ export default function FullMapAIPortal() {
       <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start pointer-events-none">
         <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4 shrink-0 md:w-auto">
           
-          <div className={`${glassmorphism} px-3 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-2 md:space-x-3 pointer-events-auto self-start border border-[#E8DFD8]`}>
+          <div className={`${glassmorphism} px-3 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-2 md:space-x-3 pointer-events-auto self-start border border-[#E8D4BC]`}>
             <div className="w-7 h-7 md:w-9 md:h-9 relative flex items-center justify-center shrink-0">
-              <svg viewBox="0 0 100 90" className="w-full h-full text-[#B88746]" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 100 90" className="w-full h-full text-[#814819]" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M 32 18 C 18 18, 10 32, 10 50 C 10 66, 28 78, 50 86 C 72 78, 90 66, 90 50 C 90 32, 82 18, 68 18 C 56 18, 48 26, 50 36 L 50 36 C 52 26, 46 18, 32 18 Z" strokeWidth="4" />
                 <path d="M 22 28 C 16 36, 16 46, 24 50" strokeWidth="3.5" />
                 <path d="M 70 34 L 77 24 L 80 37" strokeWidth="3.5" fill="none" />
-                <circle cx="34" cy="36" r="2" fill="#B88746" />
-                <circle cx="68" cy="42" r="1.8" fill="#B88746" />
-                <path d="M 50 64 C 44 56, 36 62, 50 74 C 64 62, 56 56, 50 64 Z" fill="#B88746" stroke="none" />
+                <circle cx="34" cy="36" r="2" fill="#F6B55F" />
+                <circle cx="68" cy="42" r="1.8" fill="#F6B55F" />
+                <path d="M 50 64 C 44 56, 36 62, 50 74 C 64 62, 56 56, 50 64 Z" fill="#F6B55F" stroke="none" />
               </svg>
             </div>
             
-            <span className="font-black text-[#38312D] tracking-tight text-lg md:text-xl leading-none whitespace-nowrap">
+            <span className="font-black text-[#42291C] tracking-tight text-lg md:text-xl leading-none whitespace-nowrap">
               Pawink
             </span>
           </div>
 
-          <div className="hidden md:flex items-center space-x-2 overflow-x-auto hide-scrollbar pointer-events-auto w-full md:w-auto">
+          <div className="hidden md:flex items-center space-x-2.5 overflow-x-auto hide-scrollbar pointer-events-auto w-full md:w-auto px-1 pt-1 pb-3 -mb-2">
             {QUICK_FILTERS.map(filter => (
               <button
                 key={filter.label}
                 onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
-                className={`${glassmorphism} flex items-center space-x-2 px-4 py-2.5 rounded-full text-sm font-bold text-[#4A423D] hover:text-[#B88746] hover:bg-[#F7F2EA] transition-all shrink-0`}
+                className={`${glassmorphism} flex items-center gap-2 pl-2.5 pr-4 h-12 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
               >
-                <span className="text-base">{filter.icon}</span>
+                <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-8 h-8 object-contain" draggable={false} />
                 <span>{filter.label}</span>
               </button>
             ))}
@@ -1344,19 +1361,19 @@ export default function FullMapAIPortal() {
               setPetTempProfile(petProfile);
               setIsPetModalOpen(true);
             }}
-            className={`${glassmorphism} hover:bg-[#F7F2EA] transition-all px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center space-x-1.5 md:space-x-2 border border-[#E8DFD8] shadow-sm cursor-pointer group min-w-0 whitespace-nowrap relative after:absolute after:-inset-1 after:content-[''] md:after:hidden`}
+            className={`${glassmorphism} hover:bg-[#F8ECDC] transition-all px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center space-x-1.5 md:space-x-2 border border-[#E8D4BC] shadow-sm cursor-pointer group min-w-0 whitespace-nowrap relative after:absolute after:-inset-1 after:content-[''] md:after:hidden`}
           >
             <span className="text-lg leading-none">{petProfile.type === 'dog' ? '🐶' : '🐱'}</span>
             <div className="flex flex-col text-left min-w-0 max-w-[96px] md:max-w-none">
-              <span className="font-black text-xs md:text-sm text-[#38312D] group-hover:text-[#B88746] leading-none mb-0.5 truncate">
+              <span className="font-black text-xs md:text-sm text-[#42291C] group-hover:text-[#814819] leading-none mb-0.5 truncate">
                 {petProfile.name}
               </span>
-              <span className="text-[10px] text-[#A67C52] font-bold leading-none mt-0.5 truncate">
+              <span className="text-[10px] text-[#73533E] font-bold leading-none mt-0.5 truncate">
                 {petProfile.breed}{hasMounted ? ` • ${calculateAge(petProfile.birthday)}` : ''}
               </span>
             </div>
-            <Edit3 className="hidden md:block w-3.5 h-3.5 text-[#B88746] ml-1 opacity-70 group-hover:opacity-100" />
-            <ChevronDown className="md:hidden w-3 h-3 text-[#B88746] shrink-0" aria-hidden="true" />
+            <Edit3 className="hidden md:block w-3.5 h-3.5 text-[#814819] ml-1 opacity-70 group-hover:opacity-100" />
+            <ChevronDown className="md:hidden w-3 h-3 text-[#814819] shrink-0" aria-hidden="true" />
           </button>
 
           {/* 帳號：已登入顯示頭像與登出；未登入且已設定登入方式時顯示登入 */}
@@ -1367,37 +1384,37 @@ export default function FullMapAIPortal() {
                 onClick={() => setIsAccountMenuOpen(o => !o)}
                 aria-haspopup="menu"
                 aria-expanded={isAccountMenuOpen}
-                className={`${glassmorphism} relative rounded-full flex items-center justify-center h-9 md:h-10 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${authStatus === 'authenticated' ? 'w-9 md:w-10 p-0.5' : 'px-3 md:px-3.5 text-xs md:text-sm font-black text-[#4A423D] hover:text-[#B88746] whitespace-nowrap'}`}
+                className={`${glassmorphism} relative rounded-full flex items-center justify-center h-9 md:h-10 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${authStatus === 'authenticated' ? 'w-9 md:w-10 p-0.5' : 'px-3 md:px-3.5 text-xs md:text-sm font-black text-[#42291C] hover:text-[#814819] whitespace-nowrap'}`}
               >
                 {authStatus === 'authenticated'
                   ? (session?.user?.image
                       ? <img src={session.user.image} alt="我的帳號" referrerPolicy="no-referrer" className="w-full h-full rounded-full object-cover" />
-                      : <span className="w-full h-full rounded-full bg-[#F0E8DF] flex items-center justify-center text-sm font-black text-[#B88746]">{(session?.user?.name || '我').slice(0, 1)}</span>)
+                      : <span className="w-full h-full rounded-full bg-[#F8ECDC] flex items-center justify-center text-sm font-black text-[#814819]">{(session?.user?.name || '我').slice(0, 1)}</span>)
                   : <><LogIn className="w-4 h-4 mr-1" />登入</>}
               </button>
               {isAccountMenuOpen && (
-                <div role="menu" className="absolute right-0 mt-2 w-56 bg-[#FFFDF9] rounded-2xl shadow-xl ring-1 ring-[#E8DFD8] p-2 z-50">
+                <div role="menu" className="absolute right-0 mt-2 w-56 bg-[#FFFDF8] rounded-2xl shadow-xl ring-1 ring-[#E8D4BC] p-2 z-50">
                   {authStatus === 'authenticated' ? (
                     <>
-                      <div className="px-3 py-2 text-xs text-[#6E5A4D]">
-                        <div className="font-black text-[#38312D] text-sm truncate">{session?.user?.name || '已登入'}</div>
+                      <div className="px-3 py-2 text-xs text-[#73533E]">
+                        <div className="font-black text-[#42291C] text-sm truncate">{session?.user?.name || '已登入'}</div>
                         {session?.user?.email && <div className="truncate">{session.user.email}</div>}
-                        {coins !== null && <div className="mt-1 font-black text-[#B88746]">點數 {coins.toLocaleString()} P{pendingCoins > 0 && <span className="font-bold text-[#A67C52]">（另有 {pendingCoins} P 確認中）</span>}</div>}
+                        {coins !== null && <div className="mt-1 font-black text-[#814819]">點數 {coins.toLocaleString()} P{pendingCoins > 0 && <span className="font-bold text-[#73533E]">（另有 {pendingCoins} P 確認中）</span>}</div>}
                       </div>
-                      <button type="button" role="menuitem" onClick={() => signOut()} className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-bold text-[#4A423D] hover:bg-[#F7F2EA]">
+                      <button type="button" role="menuitem" onClick={() => signOut()} className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-bold text-[#42291C] hover:bg-[#F8ECDC]">
                         <LogOut className="w-4 h-4 mr-2" />登出
                       </button>
                     </>
                   ) : (
                     <>
-                      <p className="px-3 py-2 text-xs text-[#6E5A4D]">登入後，毛孩檔案會存進帳號，換裝置也看得到。</p>
+                      <p className="px-3 py-2 text-xs text-[#73533E]">登入後，毛孩檔案會存進帳號，換裝置也看得到。</p>
                       {authProviders.map(p => (
                         <button
                           key={p}
                           type="button"
                           role="menuitem"
                           onClick={() => signIn(p)}
-                          className={`w-full mt-1 px-3 py-2.5 rounded-xl text-sm font-black ${p === 'line' ? 'bg-[#06C755] text-white hover:bg-[#05b34c]' : 'bg-white ring-1 ring-[#E8DFD8] text-[#38312D] hover:bg-[#F7F2EA]'}`}
+                          className={`w-full mt-1 px-3 py-2.5 rounded-xl text-sm font-black ${p === 'line' ? 'bg-[#06C755] text-white hover:bg-[#05b34c]' : 'bg-white ring-1 ring-[#E8D4BC] text-[#42291C] hover:bg-[#F8ECDC]'}`}
                         >
                           {PROVIDER_LABEL[p] || p}
                         </button>
@@ -1414,15 +1431,15 @@ export default function FullMapAIPortal() {
 
       {/* 手機版快速分類（桌面版在頁首）。右側留空給定位按鈕 */}
       <nav aria-label="快速分類" className="md:hidden absolute top-[64px] left-0 right-16 z-20 pointer-events-auto">
-        <div className="flex gap-2 overflow-x-auto hide-scrollbar px-3 py-1">
+        <div className="flex gap-2 overflow-x-auto hide-scrollbar px-3 pt-1 pb-3">
           {QUICK_FILTERS.map(filter => (
             <button
               key={filter.label}
               type="button"
               onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
-              className="shrink-0 flex items-center gap-1 bg-[#FFFDF9]/95 backdrop-blur-xl ring-1 ring-[#E8DFD8] shadow-sm rounded-full px-3 h-9 text-xs font-bold text-[#4A423D] active:scale-95"
+              className="shrink-0 flex items-center gap-1.5 bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-soft rounded-full pl-1.5 pr-3 h-10 text-[13px] font-bold text-[#42291C] active:translate-y-[2px] active:shadow-clay-pressed"
             >
-              <span aria-hidden="true">{filter.icon}</span>{filter.label}
+              <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-7 h-7 object-contain" draggable={false} />{filter.label}
             </button>
           ))}
         </div>
@@ -1431,7 +1448,7 @@ export default function FullMapAIPortal() {
       {/* 回到我的位置按鈕 */}
       <button 
         onClick={handleReturnToLocation}
-        className="absolute top-[80px] right-3 md:top-24 md:right-5 z-20 bg-[#FFFDF9]/90 backdrop-blur-xl shadow-[0_8px_24px_rgba(56,49,45,0.12)] rounded-full p-3 text-[#4A423D] hover:text-[#B88746] transition-all ring-1 ring-[#E8DFD8] active:scale-95"
+        className="absolute top-[80px] right-3 md:top-24 md:right-5 z-20 bg-[#FFFDF8]/90 backdrop-blur-xl shadow-[0_8px_24px_rgba(56,49,45,0.12)] rounded-full p-3 text-[#42291C] hover:text-[#814819] transition-all ring-1 ring-[#E8D4BC] active:scale-95"
         title="回到我的位置"
       >
         <LocateFixed className="w-5 h-5 md:w-6 md:h-6" />
@@ -1469,15 +1486,15 @@ export default function FullMapAIPortal() {
       {/* 生日／到家紀念日：當天登入領 P 幣＋限定裝扮 */}
       {celebrations.filter(c => !c.claimed).slice(0, 1).map(c => (
         <div key={`${c.petId}-${c.kind}`} role="status" className="absolute top-[160px] md:top-[150px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-32px)] max-w-[380px] pointer-events-auto animate-in fade-in slide-in-from-top-4">
-          <div className="rounded-[22px] bg-[#FFFDF9]/95 backdrop-blur-xl ring-2 ring-[#E9C98B] shadow-[0_12px_32px_rgba(184,135,70,0.25)] px-4 py-3 flex items-center gap-3">
+          <div className="rounded-[22px] bg-[#FFFDF8]/95 backdrop-blur-xl ring-2 ring-[#E9C98B] shadow-[0_12px_32px_rgba(184,135,70,0.25)] px-4 py-3 flex items-center gap-3">
             <img src={`/pet/shop/${c.sku}.webp`} alt="" className="w-12 h-12 object-contain shrink-0" draggable={false} />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-black text-[#38312D] leading-snug">
+              <p className="text-sm font-black text-[#42291C] leading-snug">
                 {c.kind === 'birthday' ? `今天是${c.petName}${c.years ? `的 ${c.years} 歲` : '的'}生日` : `今天是${c.petName}到家${c.years ? ` ${c.years} 週年` : '紀念日'}`}
               </p>
-              <p className="text-[11px] font-bold text-[#A67C52]">送你 {c.points} P＋{c.kind === 'birthday' ? '生日派對帽' : '紀念日金領巾'}</p>
+              <p className="text-[11px] font-bold text-[#73533E]">送你 {c.points} P＋{c.kind === 'birthday' ? '生日派對帽' : '紀念日金領巾'}</p>
             </div>
-            <button type="button" disabled={celebrateBusy} onClick={() => claimCelebration(c.petId, c.kind)} className="shrink-0 rounded-xl bg-[#B88746] text-white text-sm font-black px-3.5 py-2 disabled:opacity-50 active:scale-95">
+            <button type="button" disabled={celebrateBusy} onClick={() => claimCelebration(c.petId, c.kind)} className="shrink-0 rounded-xl bg-[#F6B55F] text-[#42291C] text-sm font-black px-3.5 py-2 disabled:opacity-50 active:scale-95">
               {celebrateBusy ? '領取中…' : '領取'}
             </button>
           </div>
@@ -1488,7 +1505,7 @@ export default function FullMapAIPortal() {
         <div className="absolute top-[108px] md:top-24 left-0 right-0 z-20 flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-4">
           <button 
             onClick={() => { setIsAiBoxMinimized(true); searchGooglePlaces(lastKeyword, 'mapCenter', null, null, true, { category: lastCategoryRef.current }); }}
-            className="bg-[#38312D]/90 backdrop-blur-xl shadow-[0_12px_24px_rgba(56,49,45,0.2)] rounded-full px-5 py-2.5 md:px-6 md:py-3 flex items-center space-x-2 text-white pointer-events-auto hover:bg-[#2A2320] transition-all active:scale-95"
+            className="bg-[#F6B55F] shadow-clay-gold rounded-full px-5 py-2.5 md:px-6 md:py-3 flex items-center space-x-2 text-[#42291C] pointer-events-auto hover:bg-[#FFC575] hover:-translate-y-px transition-all active:translate-y-[2px] active:shadow-clay-pressed"
           >
             <RefreshCcw className="w-4 h-4" />
             <span className="text-sm font-bold tracking-wide">搜尋此區域</span>
@@ -1499,8 +1516,8 @@ export default function FullMapAIPortal() {
       {/* 💻 電腦與手機共用對話視窗 */}
       {!isAiBoxMinimized && (
         <div className={`flex absolute bottom-[var(--kb,0px)] md:bottom-6 md:right-6 w-full ${isAiCompact ? 'md:w-[300px] lg:w-[320px]' : 'md:w-[340px] lg:w-[400px]'} z-[70] flex-col pointer-events-none animate-in slide-in-from-bottom-10`}>
-          <div className={`bg-[#FFFDF9]/95 backdrop-blur-3xl rounded-t-[32px] md:rounded-[28px] shadow-[0_-20px_48px_rgba(56,49,45,0.12)] p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[306px]' : 'md:h-[560px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8DFD8] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
-            <div className="absolute top-0 left-0 right-0 h-40 bg-gradient-to-b from-[#B88746]/10 to-transparent pointer-events-none"></div>
+          <div className={`bg-[#FFFDF8] rounded-t-[32px] md:rounded-[36px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[306px]' : 'md:h-[560px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8D4BC] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
+            <div className="absolute top-0 left-0 right-0 h-40 bg-gradient-to-b from-[#F6B55F]/10 to-transparent pointer-events-none"></div>
             
             <div className="w-full flex justify-center pb-3 md:hidden" onClick={() => { setIsAiBoxMinimized(true); setHasOpenedAi(true); }}>
                <div className="w-12 h-1.5 bg-[#D8C9BC] rounded-full cursor-pointer"></div>
@@ -1510,7 +1527,7 @@ export default function FullMapAIPortal() {
               onClick={(e) => { e.stopPropagation(); focusWakeRef.current = true; setIsAiBoxMinimized(true); setHasOpenedAi(true); }} 
               aria-label="收起對話框"
               title="收起"
-              className="absolute top-5 right-5 text-[#A67C52] hover:text-[#38312D] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all cursor-pointer ring-1 ring-black/5"
+              className="absolute top-5 right-5 text-[#73533E] hover:text-[#42291C] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all cursor-pointer ring-1 ring-black/5"
             >
               {/* 往下箭頭＝全部收起 只留 ✦ 按鈕 */}
               <ChevronDown className="w-5 h-5" />
@@ -1519,18 +1536,18 @@ export default function FullMapAIPortal() {
               type="button"
               onClick={(e) => { e.stopPropagation(); setIsAiCompact(c => !c); }}
               aria-label={isAiCompact ? '放大對話框' : '縮小對話框'}
-              className="hidden md:flex absolute top-5 right-16 text-[#A67C52] hover:text-[#38312D] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all ring-1 ring-black/5"
+              className="hidden md:flex absolute top-5 right-16 text-[#73533E] hover:text-[#42291C] bg-white/60 hover:bg-white shadow-sm p-2 rounded-full z-[100] transition-all ring-1 ring-black/5"
             >
               {isAiCompact ? <Maximize2 className="w-5 h-5" /> : <Minimize2 className="w-5 h-5" />}
             </button>
             
             <div className={`flex items-center space-x-3.5 mb-4 ${isAiCompact ? 'md:mb-2' : 'md:mb-6'} relative z-10 shrink-0`}>
-              <div className={`${isAiCompact ? 'w-12 h-12 md:w-9 md:h-9 md:rounded-[14px]' : 'w-12 h-12'} rounded-[18px] bg-[#B88746] text-white flex items-center justify-center shadow-lg shadow-[#B88746]/25`}>
+              <div className={`${isAiCompact ? 'w-12 h-12 md:w-9 md:h-9 md:rounded-[14px]' : 'w-12 h-12'} rounded-[18px] bg-[#F6B55F] text-[#42291C] flex items-center justify-center shadow-lg shadow-[#F6B55F]/25`}>
                 <Sparkles className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="font-black text-[#38312D] text-xl tracking-tight">AI 毛孩助理</h2>
-                <p className="text-xs text-[#B88746] font-bold mt-0.5">服務對象：{petProfile.name} ({petProfile.breed})</p>
+                <h2 className="font-black text-[#42291C] text-xl tracking-tight">AI 毛孩助理</h2>
+                <p className="text-xs text-[#814819] font-bold mt-0.5">服務對象：{petProfile.name} ({petProfile.breed})</p>
               </div>
             </div>
             
@@ -1539,8 +1556,8 @@ export default function FullMapAIPortal() {
                 <div key={idx} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`p-4 rounded-[20px] max-w-[88%] text-[14px] leading-relaxed shadow-sm ${
                     m.sender === 'user' 
-                      ? 'bg-[#B88746] text-white rounded-tr-sm' 
-                      : 'bg-white ring-1 ring-[#E8DFD8] text-[#38312D] rounded-tl-sm whitespace-pre-line font-medium'
+                      ? 'bg-[#FFE6BB] text-[#42291C] rounded-tr-sm shadow-clay-bubble' 
+                      : 'bg-white ring-1 ring-[#E8D4BC] text-[#42291C] rounded-tl-sm whitespace-pre-line font-medium shadow-clay-bubble'
                   }`}>
                     {m.grounding === 'loading' ? <GroundingLoading /> : m.grounding ? <GroundedAnswer result={m.grounding} /> : m.text}
                   </div>
@@ -1554,7 +1571,7 @@ export default function FullMapAIPortal() {
                       key={q}
                       type="button"
                       onClick={() => handleSendMessage(q)}
-                      className="text-[11px] font-bold text-[#8A6A3E] bg-[#F7F2EA] hover:bg-[#EFE5D8] ring-1 ring-[#E8DFD8] rounded-full px-2.5 py-1.5 whitespace-nowrap active:scale-95"
+                      className="text-xs font-bold text-[#42291C] bg-[#FFFDF8] hover:bg-[#FFF5E6] ring-2 ring-[#E8D4BC] shadow-clay-soft rounded-full px-3 py-1.5 whitespace-nowrap active:translate-y-[1px] active:shadow-clay-pressed"
                     >
                       {q}
                     </button>
@@ -1563,8 +1580,8 @@ export default function FullMapAIPortal() {
               )}
               {isAiTyping && (
                 <div className="flex justify-start">
-                  <div className="p-4 rounded-[20px] max-w-[88%] bg-white ring-1 ring-[#E8DFD8] text-[#38312D] rounded-tl-sm flex items-center space-x-2">
-                    <Sparkles className="w-4 h-4 text-[#B88746] animate-pulse" />
+                  <div className="p-4 rounded-[20px] max-w-[88%] bg-white ring-1 ring-[#E8D4BC] text-[#42291C] rounded-tl-sm flex items-center space-x-2">
+                    <Sparkles className="w-4 h-4 text-[#814819] animate-pulse" />
                     <span className="text-sm font-medium animate-pulse">Gemini 思考中...</span>
                   </div>
                 </div>
@@ -1572,12 +1589,12 @@ export default function FullMapAIPortal() {
               <div ref={messagesEndRef} />
             </div>
             
-            <div className="relative z-10 mt-3 md:mt-5 pt-2 border-t border-[#E8DFD8] shrink-0">
-              <div className="flex items-center bg-white ring-1 ring-[#E8DFD8] rounded-[24px] p-1.5 focus-within:ring-2 focus-within:ring-[#B88746]/30 transition-all shadow-sm">
+            <div className="relative z-10 mt-3 md:mt-5 pt-2 border-t border-[#E8D4BC] shrink-0">
+              <div className="flex items-center bg-white ring-2 ring-[#E8D4BC] rounded-[24px] p-1.5 focus-within:ring-[#946B4B] transition-all shadow-clay-input">
                 
                 <button
                   onClick={toggleListening}
-                  className={`p-2.5 rounded-full transition-all flex-shrink-0 ${isListening ? 'bg-rose-100 text-rose-500 animate-pulse' : 'text-[#A67C52] hover:bg-[#F7F2EA]'}`}
+                  className={`p-2.5 rounded-full transition-all flex-shrink-0 ${isListening ? 'bg-rose-100 text-rose-500 animate-pulse' : 'text-[#73533E] hover:bg-[#F8ECDC]'}`}
                   title="語音輸入"
                 >
                   <Mic className="w-5 h-5" />
@@ -1589,14 +1606,14 @@ export default function FullMapAIPortal() {
                   onChange={(e) => setInputQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                   placeholder={isListening ? "請說話..." : `請輸入想為 ${petProfile.name} 找的服務...`} 
-                  className="flex-1 min-w-0 bg-transparent text-base md:text-sm px-2 py-3 outline-none text-[#38312D] placeholder:text-[#A67C52]/60"
+                  className="flex-1 min-w-0 bg-transparent text-base md:text-sm px-2 py-3 outline-none text-[#42291C] placeholder:text-[#73533E]/80"
                   disabled={isAiTyping || isListening}
                 />
                 
                 <button 
                   onClick={() => handleSendMessage()} 
                   disabled={isAiTyping || isListening}
-                  className={`p-3.5 rounded-[20px] shadow-md transition-all ${(isAiTyping || isListening) ? 'bg-[#D8C9BC] cursor-not-allowed' : 'bg-[#B88746] hover:bg-[#A67C52] text-white active:scale-95'}`}
+                  className={`p-3.5 rounded-[20px] transition-all ${(isAiTyping || isListening) ? 'bg-[#E8D4BC] text-[#73533E] cursor-not-allowed' : 'bg-[#F6B55F] hover:bg-[#FFC575] text-[#42291C] shadow-clay-gold active:translate-y-[2px] active:shadow-clay-pressed'}`}
                 >
                   <Send className="w-4 h-4 ml-0.5" />
                 </button>
@@ -1613,12 +1630,12 @@ export default function FullMapAIPortal() {
         }`}>
           
           {aiPeek && (
-            <div className="mb-2 w-[min(280px,calc(100vw-32px))] bg-[#FFFDF9] rounded-2xl shadow-xl ring-1 ring-[#E8DFD8] p-3 pr-8 relative animate-in fade-in">
-              <button type="button" onClick={() => { setIsAiBoxMinimized(false); setHasOpenedAi(true); setAiPeek(null); }} className="text-left text-xs leading-relaxed text-[#38312D]">
+            <div className="mb-2 w-[min(280px,calc(100vw-32px))] bg-[#FFFDF8] rounded-2xl shadow-xl ring-1 ring-[#E8D4BC] p-3 pr-8 relative animate-in fade-in">
+              <button type="button" onClick={() => { setIsAiBoxMinimized(false); setHasOpenedAi(true); setAiPeek(null); }} className="text-left text-xs leading-relaxed text-[#42291C]">
                 <span className="line-clamp-4">{aiPeek}</span>
-                <span className="block mt-1 font-bold text-[#B88746]">看完整對話 ›</span>
+                <span className="block mt-1 font-bold text-[#814819]">看完整對話 ›</span>
               </button>
-              <button type="button" onClick={() => setAiPeek(null)} aria-label="關閉提醒" className="absolute top-2 right-2 p-1 text-[#A67C52]">
+              <button type="button" onClick={() => setAiPeek(null)} aria-label="關閉提醒" className="absolute top-2 right-2 p-1 text-[#73533E]">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1633,17 +1650,17 @@ export default function FullMapAIPortal() {
           )}
 
           <div className="relative flex items-center justify-center">
-            <div className="absolute w-[120%] h-[120%] rounded-full bg-[#B88746]/30 animate-ping"></div>
+            <div className="absolute w-[120%] h-[120%] rounded-full bg-[#F6B55F]/30 animate-ping"></div>
             
             <button 
               ref={wakeBtnRef}
               onClick={() => { setIsAiBoxMinimized(false); setHasOpenedAi(true); setAiPeek(null); }} 
-              className="relative bg-[#FFFDF9] backdrop-blur-xl shadow-[0_12px_30px_rgba(184,135,70,0.4)] rounded-full p-3 md:pl-5 md:pr-6 md:py-4 flex items-center space-x-3 active:scale-95 transition-all ring-2 ring-[#B88746]/50"
+              className="relative bg-[#FFFDF8] backdrop-blur-xl shadow-[0_12px_30px_rgba(184,135,70,0.4)] rounded-full p-3 md:pl-5 md:pr-6 md:py-4 flex items-center space-x-3 active:scale-95 transition-all ring-2 ring-[#F6B55F]/50"
             >
-              <div className="w-12 h-12 md:w-12 md:h-12 rounded-full bg-gradient-to-tr from-[#A67C52] to-[#D4AF37] text-white flex items-center justify-center shadow-inner">
+              <div className="w-12 h-12 md:w-12 md:h-12 rounded-full bg-gradient-to-tr from-[#73533E] to-[#D4AF37] text-white flex items-center justify-center shadow-inner">
                 <Sparkles className="w-6 h-6 animate-pulse" />
               </div>
-              <span className="hidden md:inline text-base font-black text-[#38312D]">喚醒 AI</span>
+              <span className="hidden md:inline text-base font-black text-[#42291C]">喚醒 AI</span>
             </button>
           </div>
         </div>
@@ -1654,9 +1671,9 @@ export default function FullMapAIPortal() {
         <div className="absolute bottom-7 md:bottom-5 left-0 right-0 z-20 pointer-events-none">
         {/* 條件查證摘要：共幾家、幾家已查證符合 */}
         {wantedConds.length > 0 && (
-          <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF9]/92 backdrop-blur-xl ring-1 ring-[#E8DFD8] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#4A423D] pointer-events-auto" role="status">
+          <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
             <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）・Pawink 查證排序</span>
-            {checkPending > 0 && <span className="shrink-0 text-[#A67C52]">查證中…</span>}
+            {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
         )}
         <div ref={cardRowRef} className={`px-3 md:px-6 scroll-px-3 md:scroll-px-6 ${isAiBoxMinimized ? 'md:pr-48' : isAiCompact ? 'md:pr-[344px] lg:pr-[364px]' : 'md:pr-[380px] lg:pr-[440px]'} flex gap-2 overflow-x-auto pb-2 snap-x md:snap-none hide-scrollbar pointer-events-auto`}>
@@ -1667,13 +1684,13 @@ export default function FullMapAIPortal() {
             <div 
               key={store.id} 
               onClick={() => openDetailModal(store)}
-              className={`card-enter w-[calc((100vw-40px)/2.5)] md:w-[240px] ${wantedConds.length ? 'min-h-[64px]' : 'h-[64px]'} flex-shrink-0 snap-start bg-[#FFFDF9]/92 backdrop-blur-2xl rounded-[16px] shadow-[0_12px_28px_rgba(184,135,70,0.12)] ring-1 ring-[#E8DFD8] overflow-hidden relative flex flex-row cursor-pointer transition-transform hover:-translate-y-0.5 ${failed ? 'opacity-60' : ''}`}
+              className={`card-enter w-[calc((100vw-40px)/2.5)] md:w-[240px] ${wantedConds.length ? 'min-h-[64px]' : 'h-[64px]'} flex-shrink-0 snap-start bg-[#FFFDF8] rounded-[18px] shadow-clay-card ring-1 ring-[#E8D4BC] overflow-hidden relative flex flex-row cursor-pointer transition-transform hover:-translate-y-0.5 ${failed ? 'opacity-60' : ''}`}
               style={{ animationDelay: `${index * 0.08}s` }}
             >
               <button 
                 onClick={(e) => { e.stopPropagation(); setDisplayedStores(displayedStores.filter(s => s.id !== store.id)); }} 
                 aria-label={`從列表移除 ${store.name}`}
-                className="absolute top-1 right-1 text-[#A67C52] hover:text-[#38312D] hover:bg-[#F7F2EA] p-1 rounded-full transition-colors z-20"
+                className="absolute top-1 right-1 text-[#73533E] hover:text-[#42291C] hover:bg-[#F8ECDC] p-1 rounded-full transition-colors z-20"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1688,14 +1705,14 @@ export default function FullMapAIPortal() {
               </div>
               
               <div className="pl-1.5 pr-1 py-1 md:px-2.5 md:py-1.5 flex flex-col flex-1 justify-center min-w-0">
-                <h3 className="font-black text-[#38312D] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate pr-3 md:pr-4">{store.name}</h3>
+                <h3 className="font-black text-[#42291C] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate pr-3 md:pr-4">{store.name}</h3>
                 <div className="flex items-center mt-0.5 md:mt-1 space-x-1.5 md:space-x-2 text-[11px] font-bold overflow-hidden">
                   <span className="text-[#4D8B6F] flex items-center shrink-0">
                     <Navigation className="w-3 h-3 mr-0.5" aria-hidden="true" />
                     <span className="sr-only">距離</span>{store.distanceText}
                   </span>
                   {store.rating !== null && (
-                    <span className="text-[#38312D] flex items-center shrink-0" aria-label={`Google 評分 ${store.rating} 顆星`}>
+                    <span className="text-[#42291C] flex items-center shrink-0" aria-label={`Google 評分 ${store.rating} 顆星`}>
                       <Star className="w-3 h-3 text-amber-500 fill-current mr-0.5" aria-hidden="true" />
                       <span aria-hidden="true">{store.rating}</span>
                     </span>
@@ -1710,7 +1727,7 @@ export default function FullMapAIPortal() {
                     {wantedConds.map(c => {
                       const st = store.checks?.[c]?.status;
                       const label = st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : checkPending > 0 && !store.checks ? `${c}：查證中` : `${c}：未查證`;
-                      const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : st === 'mixed' ? 'bg-[#FFF4E0] text-[#A86412]' : 'bg-[#F1ECE6] text-[#8A7B70]';
+                      const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : st === 'mixed' ? 'bg-[#FFF4E0] text-[#A86412]' : 'bg-[#F1ECE6] text-[#73533E]';
                       // 手機卡片窄：用短標示（✓ 已查證、✗ 不符合），點開店家可看完整說明與來源
                       const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : st === 'mixed' ? `⚠ ${c}` : checkPending > 0 && !store.checks ? `${c} 查證中` : `${c} 未查證`;
                       return (
@@ -1736,19 +1753,19 @@ export default function FullMapAIPortal() {
           aria-label="附近店家"
           className={`absolute z-20 pointer-events-auto left-0 right-0 bottom-9 md:bottom-5 md:left-6 ${isAiBoxMinimized ? 'md:right-48' : isAiCompact ? 'md:right-[344px] lg:right-[364px]' : 'md:right-[380px] lg:right-[440px]'}`}
         >
-          <h2 className="px-4 md:px-1 mb-2 md:mb-1.5 text-xs font-black text-[#4A423D] tracking-wide flex items-center">
-            <span className="bg-[#FFFDF9]/90 backdrop-blur-xl rounded-full px-3 py-1 ring-1 ring-[#E8DFD8] shadow-sm flex items-center whitespace-nowrap">
-              <MapPin className="w-3.5 h-3.5 mr-1 text-[#B88746]" aria-hidden="true" />
+          <h2 className="px-4 md:px-1 mb-2 md:mb-1.5 text-xs font-black text-[#42291C] tracking-wide flex items-center">
+            <span className="bg-[#FFFDF8]/90 backdrop-blur-xl rounded-full px-3 py-1 ring-1 ring-[#E8D4BC] shadow-sm flex items-center whitespace-nowrap">
+              <MapPin className="w-3.5 h-3.5 mr-1 text-[#814819]" aria-hidden="true" />
               離你最近的寵物店家
             </span>
-            <span className="ml-2 bg-[#FFFDF9]/90 rounded-full px-2 py-0.5 ring-1 ring-[#E8DFD8]"><GoogleMapsAttribution /></span>
+            <span className="ml-2 bg-[#FFFDF8]/90 rounded-full px-2 py-0.5 ring-1 ring-[#E8D4BC]"><GoogleMapsAttribution /></span>
           </h2>
           <ul className="flex gap-2 overflow-x-auto snap-x snap-mandatory md:snap-none touch-pan-x hide-scrollbar px-3 scroll-px-3 md:px-0 md:scroll-px-0 pb-1 md:w-max md:max-w-full">
             {featuredStores.map((store, index) => (
               <li
                 key={store.id}
                 data-slot={index + 1}
-                className="card-enter relative w-[calc((100vw-40px)/2.5)] md:w-[224px] h-[64px] md:h-[58px] shrink-0 snap-start bg-[#FFFDF9]/92 backdrop-blur-2xl rounded-[16px] shadow-[0_12px_28px_rgba(184,135,70,0.12)] ring-1 ring-[#E8DFD8] overflow-hidden flex transition-transform hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-[#B88746]"
+                className="card-enter relative w-[calc((100vw-40px)/2.5)] md:w-[224px] h-[64px] md:h-[58px] shrink-0 snap-start bg-[#FFFDF8] rounded-[18px] shadow-clay-card ring-1 ring-[#E8D4BC] overflow-hidden flex transition-transform hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-[#814819]"
                 style={{ animationDelay: `${index * 0.08}s` }}
               >
                 <div className="relative w-[50px] md:w-[58px] h-full shrink-0">
@@ -1765,7 +1782,7 @@ export default function FullMapAIPortal() {
                   )}
                 </div>
                 <div className="pl-1.5 pr-1 py-1 md:px-2.5 md:py-1.5 flex flex-col justify-center min-w-0 flex-1">
-                  <h3 className="font-black text-[#38312D] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate">
+                  <h3 className="font-black text-[#42291C] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate">
                     {/* 整張卡片可點：按鈕的 ::after 蓋滿卡片，相片作者連結疊在上層仍可點 */}
                     <button
                       type="button"
@@ -1781,7 +1798,7 @@ export default function FullMapAIPortal() {
                       <span className="sr-only">距離</span>{store.distanceText}
                     </span>
                     {store.rating !== null && (
-                      <span className="text-[#38312D] flex items-center shrink-0" aria-label={`Google 評分 ${store.rating} 顆星`}>
+                      <span className="text-[#42291C] flex items-center shrink-0" aria-label={`Google 評分 ${store.rating} 顆星`}>
                         <Star className="w-3 h-3 text-amber-500 fill-current mr-0.5" aria-hidden="true" />
                         <span aria-hidden="true">{store.rating}</span>
                       </span>
@@ -1796,17 +1813,17 @@ export default function FullMapAIPortal() {
 
       {/* 店家詳情 Bottom Sheet */}
       {selectedDetailStore && (
-        <div className={`absolute z-[60] bg-[#FFFDF9]/95 backdrop-blur-3xl shadow-[0_-10px_40px_rgba(56,49,45,0.15)] flex flex-col pointer-events-auto transition-all duration-400 ease-out
-                        md:top-0 md:bottom-0 md:left-0 md:w-[440px] md:h-full md:rounded-none md:ring-1 md:ring-[#E8DFD8]
+        <div className={`absolute z-[60] bg-[#FFFDF8] shadow-clay-panel flex flex-col pointer-events-auto transition-all duration-400 ease-out
+                        md:top-0 md:bottom-0 md:left-0 md:w-[440px] md:h-full md:rounded-none md:ring-1 md:ring-[#E8D4BC]
                         top-auto bottom-0 left-0 w-full rounded-t-[32px] overflow-hidden
                         ${isSheetExpanded ? 'h-[85vh] h-[85dvh]' : 'h-[344px] max-h-[60dvh]'} md:h-full md:max-h-none`}>
           
           <div 
             onClick={() => setIsSheetExpanded(!isSheetExpanded)}
-            className="w-full py-2.5 flex flex-col items-center justify-center cursor-pointer bg-[#F7F2EA]/60 hover:bg-[#F7F2EA] transition-colors md:hidden shrink-0 border-b border-[#E8DFD8]"
+            className="w-full py-2.5 flex flex-col items-center justify-center cursor-pointer bg-[#F8ECDC]/60 hover:bg-[#F8ECDC] transition-colors md:hidden shrink-0 border-b border-[#E8D4BC]"
           >
             <div className="w-12 h-1.5 bg-[#D8C9BC] rounded-full"></div>
-            <div className="flex items-center text-[10px] text-[#A67C52] font-bold mt-1">
+            <div className="flex items-center text-[10px] text-[#73533E] font-bold mt-1">
               {isSheetExpanded ? <ChevronDown className="w-3 h-3 mr-0.5" /> : <ChevronUp className="w-3 h-3 mr-0.5" />}
               <span>{isSheetExpanded ? '下滑縮小看雙針地圖' : '向上展開看營業時間與評論'}</span>
             </div>
@@ -1857,17 +1874,17 @@ export default function FullMapAIPortal() {
             </div>
 
             <div className={`flex-1 min-h-0 ${isSheetExpanded ? 'overflow-y-auto' : 'overflow-hidden md:overflow-y-auto'} hide-scrollbar pb-6 pt-1`} onClick={(e) => { if (!isSheetExpanded && window.innerWidth < 768 && !(e.target as HTMLElement).closest('a, button')) setIsSheetExpanded(true); }}>
-              <div className="px-5 py-3 flex flex-col space-y-2 border-b border-[#E8DFD8]">
-                <div className="flex items-start text-xs md:text-sm text-[#4A423D] font-medium">
-                  <MapPin className="w-4 h-4 mr-2.5 text-[#B88746] mt-0.5 shrink-0" />
+              <div className="px-5 py-3 flex flex-col space-y-2 border-b border-[#E8D4BC]">
+                <div className="flex items-start text-xs md:text-sm text-[#42291C] font-medium">
+                  <MapPin className="w-4 h-4 mr-2.5 text-[#814819] mt-0.5 shrink-0" />
                   <span className="leading-relaxed">{selectedDetailStore.address}</span>
                 </div>
                 {isDetailsLoading && !selectedDetailStore.details && (
-                  <div className="text-xs text-[#A67C52] font-medium pl-6">正在讀取營業時間與 Google 評論…</div>
+                  <div className="text-xs text-[#73533E] font-medium pl-6">正在讀取營業時間與 Google 評論…</div>
                 )}
                 {selectedDetailStore.details && (
                   <>
-                    <div className="flex items-start text-xs md:text-sm text-[#4A423D] font-medium">
+                    <div className="flex items-start text-xs md:text-sm text-[#42291C] font-medium">
                       <Clock className="w-4 h-4 mr-2.5 text-[#4D8B6F] mt-0.5 shrink-0" />
                       <span>
                         {selectedDetailStore.details.openNow === true && <span className="text-[#4D8B6F] font-bold mr-1.5" title="依 Google 營業時間，實際以店家公告為準">營業中<span className="font-normal text-[10px] text-gray-400 ml-0.5">(Google)</span></span>}
@@ -1876,7 +1893,7 @@ export default function FullMapAIPortal() {
                       </span>
                     </div>
                     {selectedDetailStore.details.phone && (
-                      <div className="flex items-center text-xs md:text-sm text-[#4A423D] font-medium">
+                      <div className="flex items-center text-xs md:text-sm text-[#42291C] font-medium">
                         <Phone className="w-4 h-4 mr-2.5 text-blue-600 shrink-0" />
                         <span>{selectedDetailStore.details.phone}</span>
                       </div>
@@ -1884,12 +1901,12 @@ export default function FullMapAIPortal() {
                   </>
                 )}
                 <div className="flex items-center text-xs md:text-sm font-bold pt-0.5">
-                  <Globe className="w-4 h-4 mr-2.5 text-[#B88746] shrink-0" />
+                  <Globe className="w-4 h-4 mr-2.5 text-[#814819] shrink-0" />
                   <a 
                     href={selectedDetailStore.details?.website || selectedDetailStore.details?.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${selectedDetailStore.id}`}
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="text-[#B88746] hover:text-[#A67C52] underline truncate flex items-center space-x-1"
+                    className="text-[#814819] hover:text-[#73533E] underline truncate flex items-center space-x-1"
                   >
                     <span>{selectedDetailStore.details?.website ? '前往店家官方網站' : '在 Google 地圖查看'}</span>
                     <ExternalLink className="w-3 h-3 ml-0.5 inline" />
@@ -1901,20 +1918,20 @@ export default function FullMapAIPortal() {
 
               {/* 條件逐項查證：每個條件的結論與證據來源 */}
               {wantedConds.length > 0 && selectedDetailStore.checks && (
-                <div className="mx-0 mb-3 rounded-2xl border border-[#E8DFD8] bg-white p-3 space-y-2">
-                  <p className="text-xs font-black text-[#38312D]">你的條件查證</p>
+                <div className="mx-0 mb-3 rounded-2xl border border-[#E8D4BC] bg-white p-3 space-y-2">
+                  <p className="text-xs font-black text-[#42291C]">你的條件查證</p>
                   {wantedConds.map(c => {
                     const ck = selectedDetailStore.checks?.[c];
                     const st = ck?.status || 'unknown';
                     return (
                       <div key={c} className="text-xs">
-                        <p className={`font-black ${st === 'yes' ? 'text-[#3B6E57]' : st === 'no' ? 'text-[#B4382B]' : st === 'mixed' ? 'text-[#A86412]' : 'text-[#8A7B70]'}`}>
+                        <p className={`font-black ${st === 'yes' ? 'text-[#3B6E57]' : st === 'no' ? 'text-[#B4382B]' : st === 'mixed' ? 'text-[#A86412]' : 'text-[#73533E]'}`}>
                           {st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : `${c}：未查證（沒有找到證據，不代表不符合，可打電話確認）`}
                         </p>
                         {ck?.sources.map((src, i) => (
-                          <p key={i} className="mt-0.5 pl-3 text-[11px] text-[#6E5A4D] truncate">
+                          <p key={i} className="mt-0.5 pl-3 text-[11px] text-[#73533E] truncate">
                             {src.kind === 'report' ? src.label : (
-                              <a href={src.uri} target="_blank" rel="noopener noreferrer" className="underline hover:text-[#B88746]">
+                              <a href={src.uri} target="_blank" rel="noopener noreferrer" className="underline hover:text-[#814819]">
                                 {src.kind === 'maps' ? <><span translate="no" className="font-sans font-normal text-[#5E5E5E]">Google Maps</span>：</> : '網路分享：'}{src.label}
                               </a>
                             )}
@@ -1941,29 +1958,29 @@ export default function FullMapAIPortal() {
               {selectedDetailStore.details && selectedDetailStore.details.reviews.length > 0 && (
                 <div className="px-5 pb-4">
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-xs md:text-sm font-black text-[#38312D] flex items-center">
+                    <h3 className="text-xs md:text-sm font-black text-[#42291C] flex items-center">
                       <span className="w-1.5 h-3.5 rounded-full bg-[#4D8B6F] mr-2"></span>
                       Google 評論
                     </h3>
                     <GoogleMapsAttribution />
                   </div>
-                  <p className="text-[10px] text-[#8C7A6B] mb-2.5">
+                  <p className="text-[10px] text-[#73533E] mb-2.5">
                     依 Google 預設的相關性排序，顯示前 {Math.min(3, selectedDetailStore.details.reviews.length)} 則，未經篩選或改寫。
                     <a href="https://support.google.com/contributionpolicy/answer/7422880" target="_blank" rel="noopener noreferrer" className="underline ml-1">Google 地圖評論政策</a>
                   </p>
                   <div className="space-y-2.5">
                     {selectedDetailStore.details.reviews.slice(0, 3).map((r, i) => (
-                      <div key={i} className="bg-white ring-1 ring-[#E8DFD8] rounded-2xl p-3 text-[11px] text-[#4A423D] leading-relaxed">
+                      <div key={i} className="bg-white ring-1 ring-[#E8D4BC] rounded-2xl p-3 text-[11px] text-[#42291C] leading-relaxed">
                         <div className="flex items-center gap-2 mb-1.5">
                           {r.authorPhotoUri
                             ? <img src={r.authorPhotoUri} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full shrink-0" />
-                            : <span className="w-6 h-6 rounded-full bg-[#F0E8DF] shrink-0" />}
-                          <span className="font-bold text-[#38312D] truncate flex-1 min-w-0">
+                            : <span className="w-6 h-6 rounded-full bg-[#F8ECDC] shrink-0" />}
+                          <span className="font-bold text-[#42291C] truncate flex-1 min-w-0">
                             {r.authorUri
                               ? <a href={r.authorUri} target="_blank" rel="noopener noreferrer" className="hover:underline">{r.author}</a>
                               : r.author}
                           </span>
-                          <span className="text-[10px] text-[#A67C52] shrink-0">
+                          <span className="text-[10px] text-[#73533E] shrink-0">
                             {r.rating !== null && `${r.rating} ★・`}{r.relativeTime}
                           </span>
                         </div>
@@ -1975,11 +1992,11 @@ export default function FullMapAIPortal() {
                           {r.text}
                         </p>
                         {!expandedReviews.has(i) && r.text.length > 90 && (
-                          <button type="button" onClick={() => setExpandedReviews(prev => new Set(prev).add(i))} className="text-[10px] font-bold text-[#B88746] mt-0.5">
+                          <button type="button" onClick={() => setExpandedReviews(prev => new Set(prev).add(i))} className="text-[10px] font-bold text-[#814819] mt-0.5">
                             展開全文
                           </button>
                         )}
-                        <div className="flex items-center gap-3 mt-1.5 text-[10px] text-[#A67C52]">
+                        <div className="flex items-center gap-3 mt-1.5 text-[10px] text-[#73533E]">
                           {r.translated && <span>由 Google 翻譯</span>}
                           {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">在 Google 地圖查看原文</a>}
                           {r.flagUrl && <a href={r.flagUrl} target="_blank" rel="noopener noreferrer" className="underline">檢舉</a>}
@@ -1988,7 +2005,7 @@ export default function FullMapAIPortal() {
                     ))}
                   </div>
                   {selectedDetailStore.details.googleMapsUri && (
-                    <a href={selectedDetailStore.details.googleMapsUri} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[11px] font-bold text-[#B88746] underline">
+                    <a href={selectedDetailStore.details.googleMapsUri} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[11px] font-bold text-[#814819] underline">
                       在 Google 地圖看全部評論 ↗
                     </a>
                   )}
@@ -1997,13 +2014,13 @@ export default function FullMapAIPortal() {
             </div>
           </div>
 
-          <div className="p-3.5 bg-[#FFFDF9]/90 backdrop-blur-2xl border-t border-[#E8DFD8] shrink-0 pb-safe relative z-20">
+          <div className="p-3.5 bg-[#FFFDF8]/90 backdrop-blur-2xl border-t border-[#E8D4BC] shrink-0 pb-safe relative z-20">
             <div className="flex items-center space-x-2">
               {selectedDetailStore.details?.phone ? (
                 <a 
                   href={telHref(selectedDetailStore.details.phone)}
                   onClick={() => rememberVisit(selectedDetailStore)}
-                  className="flex-1 bg-[#F7F2EA] hover:bg-[#E8DFD8] text-[#38312D] font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-all active:scale-95"
+                  className="flex-1 bg-[#F8ECDC] hover:bg-[#E8D4BC] text-[#42291C] font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-all active:scale-95"
                 >
                   <Phone className="w-3.5 h-3.5 mr-1 text-blue-600" />
                   通話
@@ -2012,7 +2029,7 @@ export default function FullMapAIPortal() {
                 <span
                   aria-disabled="true"
                   title={isDetailsLoading ? '正在讀取電話' : 'Google 上沒有這家店的電話'}
-                  className="flex-1 bg-[#F7F2EA] text-[#38312D]/40 font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center cursor-not-allowed"
+                  className="flex-1 bg-[#F8ECDC] text-[#42291C]/40 font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center cursor-not-allowed"
                 >
                   <Phone className="w-3.5 h-3.5 mr-1" />
                   通話
@@ -2023,16 +2040,16 @@ export default function FullMapAIPortal() {
                 type="button"
                 onClick={() => openReportForm(selectedDetailStore)}
                 aria-label={`回報這家店的寵物友善資訊，每題 ${POINTS_PER_REPORT} 點`}
-                className="relative flex-[0.8] bg-[#FFF4E5] hover:bg-[#FCEBD2] ring-1 ring-[#F0D9B5] text-[#B88746] font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-all active:scale-95"
+                className="relative flex-[0.8] bg-[#FFF4E5] hover:bg-[#FCEBD2] ring-1 ring-[#F0D9B5] text-[#814819] font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-all active:scale-95"
               >
                 <Edit3 className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                 回報
-                <span aria-hidden="true" className="absolute -top-2 -right-1 bg-[#B88746] text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">＋{POINTS_PER_REPORT}P</span>
+                <span aria-hidden="true" className="absolute -top-2 -right-1 bg-[#F6B55F] text-[#42291C] text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">＋{POINTS_PER_REPORT}P</span>
               </button>
 
               <button 
                 onClick={handleNavigate}
-                className="flex-[0.8] bg-[#B88746] hover:bg-[#A67C52] text-white font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-lg shadow-[#B88746]/20"
+                className="flex-[0.8] bg-[#F6B55F] hover:bg-[#FFC575] text-[#42291C] font-black text-xs sm:text-sm py-3 rounded-2xl flex items-center justify-center transition-transform active:scale-95 shadow-clay-gold active:translate-y-[2px] active:shadow-clay-pressed"
               >
                 <Map className="w-3.5 h-3.5 mr-1" />
                 導航
@@ -2045,22 +2062,22 @@ export default function FullMapAIPortal() {
 
       {/* 毛孩生命檔案 Modal */}
       {isPetModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#2A2320]/40 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-[#FFFDF9]/95 backdrop-blur-3xl w-full max-w-md rounded-[32px] shadow-2xl ring-1 ring-white/80 relative flex flex-col max-h-[90dvh]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#2E1C13]/40 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-[#FFFDF8] w-full max-w-md rounded-[32px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 relative flex flex-col max-h-[90dvh] overflow-hidden">
             
-            <div className="flex items-center justify-between p-6 pb-4 border-b border-[#E8DFD8] shrink-0">
+            <div className="flex items-center justify-between p-6 pb-4 border-b border-[#E8D4BC] shrink-0">
               <div className="flex items-center space-x-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#F7EFE5] text-[#B88746] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-2xl bg-[#F7EFE5] text-[#814819] flex items-center justify-center">
                   <Activity className="w-5 h-5 fill-current" />
                 </div>
                 <div>
-                  <h3 className="font-black text-[#38312D] text-lg">毛孩生命檔案</h3>
-                  <p className="text-xs text-[#A67C52] font-bold">健康履歷與 AI 個人化排程</p>
+                  <h3 className="font-black text-[#42291C] text-lg">毛孩生命檔案</h3>
+                  <p className="text-xs text-[#73533E] font-bold">健康履歷與 AI 個人化排程</p>
                 </div>
               </div>
               <button 
                 onClick={() => setIsPetModalOpen(false)}
-                className="text-[#A67C52] hover:text-[#38312D] bg-[#F7F2EA] p-2 rounded-full transition-colors"
+                className="text-[#73533E] hover:text-[#42291C] bg-[#F8ECDC] p-2 rounded-full transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2069,20 +2086,20 @@ export default function FullMapAIPortal() {
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6 hide-scrollbar">
               
               <div className="space-y-4">
-                <h4 className="text-sm font-black text-[#38312D] flex items-center">
-                  <span className="w-1.5 h-4 bg-[#B88746] rounded-full mr-2"></span> 基本資料
+                <h4 className="text-sm font-black text-[#42291C] flex items-center">
+                  <span className="w-1.5 h-4 bg-[#F6B55F] rounded-full mr-2"></span> 基本資料
                 </h4>
                 
                 <div>
-                  <label className="text-xs font-bold text-[#4A423D] mb-1.5 block">毛孩物種</label>
+                  <label className="text-xs font-bold text-[#42291C] mb-1.5 block">毛孩物種</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setPetTempProfile({...tempProfile, type: 'dog'})}
                       className={`py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-center space-x-1.5 transition-all ${
                         tempProfile.type === 'dog' 
-                          ? 'bg-[#FDF6ED] border-[#B88746] text-[#8C5E2B] ring-2 ring-[#B88746]/20' 
-                          : 'bg-[#F7F2EA] border-[#E8DFD8] text-[#6E5A4D]'
+                          ? 'bg-[#FDF6ED] border-[#814819] text-[#8C5E2B] ring-2 ring-[#F6B55F]/20' 
+                          : 'bg-[#F8ECDC] border-[#E8D4BC] text-[#73533E]'
                       }`}
                     >
                       <span>🐶 狗狗</span>
@@ -2093,7 +2110,7 @@ export default function FullMapAIPortal() {
                       className={`py-2.5 rounded-2xl text-xs font-bold border flex items-center justify-center space-x-1.5 transition-all ${
                         tempProfile.type === 'cat' 
                           ? 'bg-[#F9F0F5] border-[#D982A6] text-[#8C3A62] ring-2 ring-[#D982A6]/20' 
-                          : 'bg-[#F7F2EA] border-[#E8DFD8] text-[#6E5A4D]'
+                          : 'bg-[#F8ECDC] border-[#E8D4BC] text-[#73533E]'
                       }`}
                     >
                       <span>🐱 貓咪</span>
@@ -2103,69 +2120,69 @@ export default function FullMapAIPortal() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">名字</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">名字</label>
                     <input 
                       type="text"
                       value={tempProfile.name}
                       onChange={(e) => setPetTempProfile({...tempProfile, name: e.target.value})}
                       placeholder="例如：來福"
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">品種</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">品種</label>
                     <input 
                       type="text"
                       value={tempProfile.breed}
                       onChange={(e) => setPetTempProfile({...tempProfile, breed: e.target.value})}
                       placeholder="例如：柴犬"
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 flex items-center justify-between">
+                    <label className="text-xs font-bold text-[#42291C] mb-1 flex items-center justify-between">
                       生日 
-                      <span className="text-[10px] text-[#B88746] font-bold">({calculateAge(tempProfile.birthday)})</span>
+                      <span className="text-[10px] text-[#814819] font-bold">({calculateAge(tempProfile.birthday)})</span>
                     </label>
                     <input 
                       type="date"
                       value={tempProfile.birthday}
                       onChange={(e) => setPetTempProfile({...tempProfile, birthday: e.target.value})}
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">體重</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">體重</label>
                     <input 
                       type="text"
                       value={tempProfile.weight}
                       onChange={(e) => setPetTempProfile({...tempProfile, weight: e.target.value})}
                       placeholder="例如：10.5 kg"
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">過敏史</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">過敏史</label>
                     <input
                       type="text"
                       value={tempProfile.allergies}
                       onChange={(e) => setPetTempProfile({...tempProfile, allergies: e.target.value})}
                       placeholder="沒有就填「無」"
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">絕育</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">絕育</label>
                     <select
                       value={tempProfile.neutered}
                       onChange={(e) => setPetTempProfile({...tempProfile, neutered: e.target.value as PetProfile['neutered']})}
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     >
                       <option value="">未填</option>
                       <option value="yes">已絕育</option>
@@ -2176,24 +2193,24 @@ export default function FullMapAIPortal() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">晶片號碼</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">晶片號碼</label>
                     <input
                       type="text"
                       inputMode="numeric"
                       value={tempProfile.chipNumber}
                       onChange={(e) => setPetTempProfile({...tempProfile, chipNumber: e.target.value.replace(/[^\d]/g, '').slice(0, 15)})}
                       placeholder="9～15 碼數字"
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2.5 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 flex items-center justify-between">到家日<span className="text-[10px] text-[#B88746] font-bold">紀念日有禮</span></label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 flex items-center justify-between">到家日<span className="text-[10px] text-[#814819] font-bold">紀念日有禮</span></label>
                     <input
                       type="date"
                       value={tempProfile.adoptedAt}
                       max={todayTW()}
                       onChange={(e) => setPetTempProfile({...tempProfile, adoptedAt: e.target.value})}
-                      className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                      className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
                 </div>
@@ -2203,32 +2220,32 @@ export default function FullMapAIPortal() {
                   const filled = PROFILE_REWARD_FIELDS.filter(f => !!tempProfile[f.key]);
                   const loggedIn = authStatus === 'authenticated';
                   return (
-                    <div className="rounded-2xl border border-[#E8DFD8] bg-[#FFFDF9] px-3 py-2.5">
-                      <div className="flex items-center justify-between text-xs font-black text-[#38312D]">
+                    <div className="rounded-2xl border border-[#E8D4BC] bg-[#FFFDF8] px-3 py-2.5">
+                      <div className="flex items-center justify-between text-xs font-black text-[#42291C]">
                         <span>檔案完整度 {filled.length}/{PROFILE_REWARD_FIELDS.length}</span>
-                        <span className="text-[#B88746]">{loggedIn ? `每補一項 +${PROFILE_FIELD_POINTS} P` : '登入後補齊可領 P 幣'}</span>
+                        <span className="text-[#814819]">{loggedIn ? `每補一項 +${PROFILE_FIELD_POINTS} P` : '登入後補齊可領 P 幣'}</span>
                       </div>
-                      <div className="mt-1.5 h-1.5 rounded-full bg-[#F0E8DF] overflow-hidden">
-                        <div className="h-full bg-[#B88746] transition-all" style={{ width: `${(filled.length / PROFILE_REWARD_FIELDS.length) * 100}%` }} />
+                      <div className="mt-1.5 h-1.5 rounded-full bg-[#F8ECDC] overflow-hidden">
+                        <div className="h-full bg-[#F6B55F] transition-all" style={{ width: `${(filled.length / PROFILE_REWARD_FIELDS.length) * 100}%` }} />
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {PROFILE_REWARD_FIELDS.map(f => {
                           const done = !!tempProfile[f.key];
                           const got = rewardedFields.includes(f.key);
                           return (
-                            <span key={f.key} className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${done ? 'bg-[#EBF4EE] text-[#3B6E57]' : 'bg-[#F7F2EA] text-[#8A7B70]'}`}>
+                            <span key={f.key} className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${done ? 'bg-[#EBF4EE] text-[#3B6E57]' : 'bg-[#F8ECDC] text-[#73533E]'}`}>
                               {done ? '✓ ' : ''}{f.label}{loggedIn && !got ? ` +${PROFILE_FIELD_POINTS}` : ''}
                             </span>
                           );
                         })}
                       </div>
-                      <p className="mt-1.5 text-[11px] font-bold text-[#A67C52]">資料越完整 AI 推薦越準 按「儲存」才會領點</p>
+                      <p className="mt-1.5 text-[11px] font-bold text-[#73533E]">資料越完整 AI 推薦越準 按「儲存」才會領點</p>
                     </div>
                   );
                 })()}
 
                 <div>
-                  <label className="text-xs font-bold text-[#4A423D] mb-1 flex items-center justify-between">
+                  <label className="text-xs font-bold text-[#42291C] mb-1 flex items-center justify-between">
                     <span>注意事項 / 特殊需求</span>
                     <span className="text-[10px] text-[#E07A5F] flex items-center font-bold">
                       <AlertCircle className="w-3 h-3 mr-0.5" /> AI 將優先避開風險
@@ -2239,25 +2256,25 @@ export default function FullMapAIPortal() {
                     onChange={(e) => setPetTempProfile({...tempProfile, notes: e.target.value})}
                     rows={2}
                     placeholder="例如：個性較緊張怕生、對雞肉過敏..."
-                    className="w-full bg-[#F7F2EA] border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-medium text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746] leading-relaxed resize-none"
+                    className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-medium text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819] leading-relaxed resize-none"
                   />
                 </div>
               </div>
 
-              <div className="space-y-4 pt-4 border-t border-[#E8DFD8]">
-                <h4 className="text-sm font-black text-[#38312D] flex items-center">
+              <div className="space-y-4 pt-4 border-t border-[#E8D4BC]">
+                <h4 className="text-sm font-black text-[#42291C] flex items-center">
                   <span className="w-1.5 h-4 bg-[#4D8B6F] rounded-full mr-2"></span> 健康與預防醫學
                   <span className="ml-2 text-[10px] font-bold text-[#4D8B6F] bg-[#EBF4EE] px-2 py-0.5 rounded-md">AI 自動排程推播</span>
                 </h4>
 
                 {/* 健康提醒：依目前填的日期與週期即時算出下次到期日 */}
-                <div className="rounded-2xl border border-[#E8DFD8] bg-white p-3 space-y-2" aria-live="polite">
-                  <p className="text-xs font-black text-[#38312D]">健康提醒</p>
+                <div className="rounded-2xl border border-[#E8D4BC] bg-white p-3 space-y-2" aria-live="polite">
+                  <p className="text-xs font-black text-[#42291C]">健康提醒</p>
                   {healthSchedule(tempProfile).map((h: HealthItem) => {
                     const tone = h.status === 'overdue' ? 'bg-[#FDECEA] text-[#B4382B] border-[#F3C1BA]'
                       : h.status === 'soon' ? 'bg-[#FFF4E0] text-[#A86412] border-[#F5D9A8]'
                       : h.status === 'ok' ? 'bg-[#EBF4EE] text-[#3B6E57] border-[#CDE3DC]'
-                      : 'bg-[#F7F2EA] text-[#8A7B70] border-[#E8DFD8]';
+                      : 'bg-[#F8ECDC] text-[#73533E] border-[#E8D4BC]';
                     return (
                       <div key={h.key} className={`rounded-xl border px-3 py-2 ${tone}`}>
                         <p className="text-sm font-black">{h.status === 'none' ? `${h.label}：還沒填上次日期` : dueLabel(h)}</p>
@@ -2271,22 +2288,22 @@ export default function FullMapAIPortal() {
                     );
                   })}
                   {/* 每月體重回報 */}
-                  <div className="rounded-xl border px-3 py-2 bg-[#F7F2EA] text-[#5E5248] border-[#E8DFD8]">
+                  <div className="rounded-xl border px-3 py-2 bg-[#F8ECDC] text-[#5E5248] border-[#E8D4BC]">
                     <p className="text-sm font-black">每月體重回報{tempProfile.weight ? `：目前 ${tempProfile.weight}` : ''}</p>
                     {renderTaskRow('weight')}
                   </div>
                   {authStatus !== 'authenticated' && (
-                    <p className="text-[11px] font-bold text-[#A67C52]">登入後可以打卡記錄 按時完成能領 P 幣</p>
+                    <p className="text-[11px] font-bold text-[#73533E]">登入後可以打卡記錄 按時完成能領 P 幣</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#4A423D] mb-1 block">上次年度健檢日期</label>
+                  <label className="text-xs font-bold text-[#42291C] mb-1 block">上次年度健檢日期</label>
                   <input
                     type="date"
                     value={tempProfile.checkupLastDate}
                     onChange={(e) => setPetTempProfile({...tempProfile, checkupLastDate: e.target.value})}
-                    className="w-full bg-white border border-[#E8DFD8] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#B88746]/20 focus:border-[#B88746]"
+                    className="w-full bg-white border border-[#E8D4BC] rounded-xl px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                   />
                 </div>
 
@@ -2295,30 +2312,30 @@ export default function FullMapAIPortal() {
                     <Pill className="w-4 h-4 mr-1.5" /> 定期驅蟲 / 心絲蟲用藥
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">使用廠牌名稱</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">使用廠牌名稱</label>
                     <input 
                       type="text"
                       value={tempProfile.medBrand}
                       onChange={(e) => setPetTempProfile({...tempProfile, medBrand: e.target.value})}
                       placeholder="例如：全能狗S、犬新寶、一錠除..."
-                      className="w-full bg-white border border-[#CDE3DC] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
+                      className="w-full bg-white border-2 border-[#CDE3DC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">上次服用日期</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">上次服用日期</label>
                     <input 
                       type="date"
                       value={tempProfile.medLastDate}
                       onChange={(e) => setPetTempProfile({...tempProfile, medLastDate: e.target.value})}
-                      className="w-full bg-white border border-[#CDE3DC] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
+                      className="w-full bg-white border-2 border-[#CDE3DC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">多久吃一次</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">多久吃一次</label>
                     <select
                       value={tempProfile.medIntervalDays || ''}
                       onChange={(e) => setPetTempProfile({...tempProfile, medIntervalDays: e.target.value})}
-                      className="w-full bg-white border border-[#CDE3DC] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
+                      className="w-full bg-white border-2 border-[#CDE3DC] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#4D8B6F]/20 focus:border-[#4D8B6F]"
                     >
                       <option value="">依藥品推估（每 {defaultMedDays(tempProfile.medBrand)} 天）</option>
                       <option value="30">每個月（30 天）</option>
@@ -2333,30 +2350,30 @@ export default function FullMapAIPortal() {
                     <Syringe className="w-4 h-4 mr-1.5" /> 年度核心疫苗紀錄
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">疫苗名稱</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">疫苗名稱</label>
                     <input 
                       type="text"
                       value={tempProfile.vaccineName}
                       onChange={(e) => setPetTempProfile({...tempProfile, vaccineName: e.target.value})}
                       placeholder="例如：十合一疫苗、狂犬病疫苗"
-                      className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
+                      className="w-full bg-white border-2 border-[#CBDDE9] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">上次施打日期</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">上次施打日期</label>
                     <input 
                       type="date"
                       value={tempProfile.vaccineLastDate}
                       onChange={(e) => setPetTempProfile({...tempProfile, vaccineLastDate: e.target.value})}
-                      className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
+                      className="w-full bg-white border-2 border-[#CBDDE9] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-[#4A423D] mb-1 block">多久打一次</label>
+                    <label className="text-xs font-bold text-[#42291C] mb-1 block">多久打一次</label>
                     <select
                       value={tempProfile.vaccineIntervalDays || ''}
                       onChange={(e) => setPetTempProfile({...tempProfile, vaccineIntervalDays: e.target.value})}
-                      className="w-full bg-white border border-[#CBDDE9] rounded-xl px-3 py-2 text-sm font-bold text-[#38312D] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
+                      className="w-full bg-white border-2 border-[#CBDDE9] rounded-[16px] shadow-clay-input px-3 py-2 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#2D5B84]/20 focus:border-[#2D5B84]"
                     >
                       <option value="">依預設推估（每 {defaultVaccineDays(tempProfile.birthday, tempProfile.vaccineLastDate)} 天）</option>
                       <option value="21">幼犬貓基礎疫苗（21 天）</option>
@@ -2371,20 +2388,20 @@ export default function FullMapAIPortal() {
             </div>
 
             {authStatus !== 'authenticated' && authProviders.length > 0 && (
-              <p className="px-6 pt-3 text-[11px] text-[#A67C52] bg-[#FFFDF9]">
+              <p className="px-6 pt-3 text-[11px] text-[#73533E] bg-[#FFFDF8]">
                 目前未登入，檔案只會存在這台裝置。按右上角「登入」即可存進帳號。
               </p>
             )}
-            <div className="px-6 py-4 border-t border-[#E8DFD8] flex space-x-3 shrink-0 bg-[#FFFDF9]">
+            <div className="px-6 py-4 border-t border-[#E8D4BC] flex space-x-3 shrink-0 bg-[#FFFDF8]">
               <button
                 onClick={() => setIsPetModalOpen(false)}
-                className="flex-[0.5] bg-[#F7F2EA] hover:bg-[#E8DFD8] text-[#4A423D] font-black text-sm py-3.5 rounded-2xl transition-colors"
+                className="flex-[0.5] bg-[#F8ECDC] hover:bg-[#E8D4BC] text-[#42291C] font-black text-sm py-3.5 rounded-2xl transition-colors"
               >
                 取消
               </button>
               <button
                 onClick={handleSavePetProfile}
-                className="flex-1 bg-[#B88746] hover:bg-[#A67C52] text-white font-black text-sm py-3.5 rounded-2xl shadow-lg shadow-[#B88746]/20 transition-transform active:scale-95"
+                className="flex-1 bg-[#F6B55F] hover:bg-[#FFC575] text-[#42291C] font-black text-sm py-3.5 rounded-2xl shadow-clay-gold active:translate-y-[2px] active:shadow-clay-pressed transition-transform active:scale-95"
               >
                 儲存檔案並更新 AI 排程
               </button>
@@ -2396,19 +2413,19 @@ export default function FullMapAIPortal() {
 
       {/* 定位載入中 UI */}
       {notice && (
-        <div role="status" className="absolute top-20 md:top-6 left-1/2 -translate-x-1/2 z-[90] bg-[#38312D]/90 backdrop-blur-md text-white text-xs md:text-sm font-bold px-4 py-2.5 rounded-full shadow-lg pointer-events-none max-w-[90vw] text-center">
+        <div role="status" className="absolute top-20 md:top-6 left-1/2 -translate-x-1/2 z-[90] bg-[#42291C]/90 backdrop-blur-md text-white text-xs md:text-sm font-bold px-4 py-2.5 rounded-full shadow-lg pointer-events-none max-w-[90vw] text-center">
           {notice}
         </div>
       )}
 
       {locationStatus === 'loading' && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-[#FAF6F0]/80 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl p-6 shadow-xl flex flex-col items-center max-w-xs text-center border border-[#E8DFD8]">
+          <div className="bg-white rounded-3xl p-6 shadow-xl flex flex-col items-center max-w-xs text-center border border-[#E8D4BC]">
             <div className="w-16 h-16 mb-4 animate-bounce">
               <span className="text-5xl">🛰️</span>
             </div>
-            <h3 className="text-[#38312D] font-black text-lg mb-2">正在與外太空連線...</h3>
-            <p className="text-[#6E5A4D] text-sm font-bold leading-relaxed">
+            <h3 className="text-[#42291C] font-black text-lg mb-2">正在與外太空連線...</h3>
+            <p className="text-[#73533E] text-sm font-bold leading-relaxed">
               正在為您定位中！請稍候，我們保證沒有被外星人綁架 👽
             </p>
           </div>
@@ -2433,12 +2450,12 @@ export default function FullMapAIPortal() {
       {/* 定位被拒絕 UI */}
       {/* 沒有定位：不擋畫面，只在上方提示一次 */}
       {locationStatus === 'denied' && (
-        <div role="status" className="absolute z-[25] left-3 right-3 top-[156px] md:top-24 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[440px] pointer-events-auto bg-[#FFFDF9]/95 backdrop-blur-xl rounded-2xl shadow-lg ring-1 ring-[#E8DFD8] px-4 py-3 flex items-start gap-3 animate-in fade-in">
-          <MapPin className="w-4 h-4 mt-0.5 text-[#B88746] shrink-0" aria-hidden="true" />
-          <p className="flex-1 text-xs leading-relaxed text-[#4A423D]">
+        <div role="status" className="absolute z-[25] left-3 right-3 top-[156px] md:top-24 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[440px] pointer-events-auto bg-[#FFFDF8]/95 backdrop-blur-xl rounded-2xl shadow-lg ring-1 ring-[#E8D4BC] px-4 py-3 flex items-start gap-3 animate-in fade-in">
+          <MapPin className="w-4 h-4 mt-0.5 text-[#814819] shrink-0" aria-hidden="true" />
+          <p className="flex-1 text-xs leading-relaxed text-[#42291C]">
             沒有取得你的位置，先以<b>台北市大安區</b>為中心。到瀏覽器設定允許「位置」後重新整理，就能找你附近的店；也可以直接跟 AI 說地點。
           </p>
-          <button type="button" onClick={() => setLocationStatus('error')} aria-label="關閉提示" className="p-1 -m-1 text-[#A67C52] hover:text-[#38312D]">
+          <button type="button" onClick={() => setLocationStatus('error')} aria-label="關閉提示" className="p-1 -m-1 text-[#73533E] hover:text-[#42291C]">
             <X className="w-4 h-4" />
           </button>
         </div>

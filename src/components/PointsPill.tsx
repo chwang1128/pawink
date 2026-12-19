@@ -108,18 +108,18 @@ export default function PointsPill({ coins, pending, expiring, onOpenShop, class
           onClick={openDetail}
           aria-label={`P 幣餘額 ${fmt(coins)}${pending > 0 ? `，另有 ${fmt(pending)} 確認中` : ''}${exp ? `，${expText}` : ''}，查看明細`}
           title="查看 P 幣明細"
-          className={`relative flex items-center gap-1 md:gap-1.5 h-9 md:h-10 px-2 md:px-3.5 rounded-full bg-[#FFFDF9]/95 backdrop-blur-2xl ring-1 shadow-[0_8px_30px_rgba(74,66,61,0.06)] hover:bg-[#F7F2EA] transition-all duration-300 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${pulse ? 'scale-110 ring-2 ring-[#D4AF37] bg-[#FFF4DC]' : 'ring-[#E8DFD8]'}`}
+          className={`relative flex items-center gap-1 md:gap-1.5 h-9 md:h-10 px-2 md:px-3.5 rounded-full bg-[#FFFDF8] ring-2 shadow-clay-soft hover:bg-[#F8ECDC] transition-all duration-300 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${pulse ? 'scale-110 ring-2 ring-[#D4AF37] bg-[#FFF4DC]' : 'ring-[#E8D4BC]'}`}
         >
           <img src="/pet/shop/coin.webp" alt="" className="w-4 h-4 md:w-5 md:h-5 object-contain" draggable={false} />
-          <span className="font-black text-[13px] md:text-[15px] text-[#B88746] tabular-nums whitespace-nowrap">P {fmt(coins)}</span>
-          {pending > 0 && <span className="hidden md:inline text-[11px] font-bold text-[#A67C52] whitespace-nowrap">＋{fmt(pending)} 確認中</span>}
-          {exp && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E0574A] ring-2 ring-[#FFFDF9]" aria-hidden="true" />}
+          <span className="font-black text-[13px] md:text-[15px] text-[#814819] tabular-nums whitespace-nowrap">P {fmt(coins)}</span>
+          {pending > 0 && <span className="hidden md:inline text-[11px] font-bold text-[#73533E] whitespace-nowrap">＋{fmt(pending)} 確認中</span>}
+          {exp && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E0574A] ring-2 ring-[#FFFDF8]" aria-hidden="true" />}
         </button>
       </div>
 
       {/* 提示和明細掛在頁面最上層 才不會被頁首圖層下面的分類列 AI 按鈕蓋住 */}
       {toast && createPortal(
-        <div role="status" className="fixed left-1/2 -translate-x-1/2 top-[150px] md:top-[84px] z-[140] whitespace-nowrap rounded-full bg-[#38312D]/90 text-white text-sm font-black px-4 py-2 shadow-lg animate-in fade-in slide-in-from-top-1 pointer-events-none">
+        <div role="status" className="fixed left-1/2 -translate-x-1/2 top-[150px] md:top-[84px] z-[140] whitespace-nowrap rounded-full bg-[#42291C]/90 text-white text-sm font-black px-4 py-2 shadow-lg animate-in fade-in slide-in-from-top-1 pointer-events-none">
           {toast}
         </div>,
         document.body,
@@ -127,30 +127,30 @@ export default function PointsPill({ coins, pending, expiring, onOpenShop, class
 
       {open && createPortal(
         <div className="fixed inset-0 z-[130] flex items-end md:items-center justify-center pointer-events-auto" role="dialog" aria-modal="true" aria-label="P 幣明細">
-          <button type="button" aria-label="關閉明細" onClick={() => setOpen(false)} className="absolute inset-0 bg-[#38312D]/35 backdrop-blur-[2px]" />
-          <div className="relative w-full md:w-[420px] max-h-[85vh] flex flex-col rounded-t-[24px] md:rounded-[24px] bg-[#FFFDF9] shadow-xl overflow-hidden">
-            <div className="shrink-0 px-5 pt-5 pb-4 border-b border-[#E8DFD8]">
+          <button type="button" aria-label="關閉明細" onClick={() => setOpen(false)} className="absolute inset-0 bg-[#42291C]/35 backdrop-blur-[2px]" />
+          <div className="relative w-full md:w-[420px] max-h-[85vh] flex flex-col rounded-t-[24px] md:rounded-[24px] bg-[#FFFDF8] shadow-xl overflow-hidden">
+            <div className="shrink-0 px-5 pt-5 pb-4 border-b border-[#E8D4BC]">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-black text-[#38312D]">P 幣明細</h2>
-                <button ref={closeBtn} type="button" onClick={() => setOpen(false)} aria-label="關閉" className="w-9 h-9 rounded-full flex items-center justify-center text-xl leading-none text-[#A67C52] hover:bg-[#F7F2EA]">×</button>
+                <h2 className="text-lg font-black text-[#42291C]">P 幣明細</h2>
+                <button ref={closeBtn} type="button" onClick={() => setOpen(false)} aria-label="關閉" className="w-9 h-9 rounded-full flex items-center justify-center text-xl leading-none text-[#73533E] hover:bg-[#F8ECDC]">×</button>
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <img src="/pet/shop/coin.webp" alt="" className="w-8 h-8 object-contain" draggable={false} />
-                <span className="text-3xl font-black text-[#B88746] tabular-nums">P {fmt(detail?.balance ?? coins)}</span>
-                <span className="text-xs font-bold text-[#A67C52]">目前餘額</span>
+                <span className="text-3xl font-black text-[#814819] tabular-nums">P {fmt(detail?.balance ?? coins)}</span>
+                <span className="text-xs font-bold text-[#73533E]">目前餘額</span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-2xl bg-[#F7F2EA] py-2">
-                  <div className="text-[11px] font-bold text-[#A67C52]">累計獲得</div>
+                <div className="rounded-2xl bg-[#F8ECDC] py-2">
+                  <div className="text-[11px] font-bold text-[#73533E]">累計獲得</div>
                   <div className="text-base font-black text-[#5E8A4E] tabular-nums">{detail ? fmt(detail.earned) : '—'}</div>
                 </div>
-                <div className="rounded-2xl bg-[#F7F2EA] py-2">
-                  <div className="text-[11px] font-bold text-[#A67C52]">累計消耗</div>
+                <div className="rounded-2xl bg-[#F8ECDC] py-2">
+                  <div className="text-[11px] font-bold text-[#73533E]">累計消耗</div>
                   <div className="text-base font-black text-[#C0705A] tabular-nums">{detail ? fmt(detail.spent) : '—'}</div>
                 </div>
-                <div className="rounded-2xl bg-[#F7F2EA] py-2">
-                  <div className="text-[11px] font-bold text-[#A67C52]">確認中</div>
-                  <div className="text-base font-black text-[#38312D] tabular-nums">{fmt(detail?.pending ?? pending)}</div>
+                <div className="rounded-2xl bg-[#F8ECDC] py-2">
+                  <div className="text-[11px] font-bold text-[#73533E]">確認中</div>
+                  <div className="text-base font-black text-[#42291C] tabular-nums">{fmt(detail?.pending ?? pending)}</div>
                 </div>
               </div>
             </div>
@@ -158,27 +158,27 @@ export default function PointsPill({ coins, pending, expiring, onOpenShop, class
               <div className="shrink-0 mx-5 mt-3 rounded-2xl bg-[#FDECEA] text-[#B4382B] px-3 py-2 text-xs font-black">⏰ {expText}</div>
             )}
             <div className="flex-1 overflow-y-auto px-5 py-2">
-              {loading && <p className="py-6 text-center text-sm font-bold text-[#A67C52]">讀取中…</p>}
+              {loading && <p className="py-6 text-center text-sm font-bold text-[#73533E]">讀取中…</p>}
               {!loading && failed && <p className="py-6 text-center text-sm font-bold text-[#C0705A]">讀不到明細 等一下再試</p>}
-              {!loading && detail && detail.items.length === 0 && <p className="py-6 text-center text-sm font-bold text-[#A67C52]">還沒有點數紀錄</p>}
+              {!loading && detail && detail.items.length === 0 && <p className="py-6 text-center text-sm font-bold text-[#73533E]">還沒有點數紀錄</p>}
               {!loading && detail && detail.items.length > 0 && (
-                <ul className="divide-y divide-[#F0E8DF]">
+                <ul className="divide-y divide-[#F8ECDC]">
                   {detail.items.map(e => (
                     <li key={e.id} className={`py-2.5 flex items-center justify-between gap-3 ${e.status === 'void' ? 'opacity-50' : ''}`}>
                       <div className="min-w-0">
-                        <div className="text-sm font-black text-[#38312D] truncate">{e.label}</div>
-                        <div className="text-[11px] font-bold text-[#A67C52]">{timeOf(e.at)}{STATUS[e.status] ? `・${STATUS[e.status]}` : ''}</div>
+                        <div className="text-sm font-black text-[#42291C] truncate">{e.label}</div>
+                        <div className="text-[11px] font-bold text-[#73533E]">{timeOf(e.at)}{STATUS[e.status] ? `・${STATUS[e.status]}` : ''}</div>
                       </div>
-                      <span className={`shrink-0 text-sm font-black tabular-nums ${e.status === 'void' ? 'line-through text-[#A67C52]' : e.amount > 0 ? 'text-[#5E8A4E]' : 'text-[#C0705A]'}`}>{signed(e.amount)}</span>
+                      <span className={`shrink-0 text-sm font-black tabular-nums ${e.status === 'void' ? 'line-through text-[#73533E]' : e.amount > 0 ? 'text-[#5E8A4E]' : 'text-[#C0705A]'}`}>{signed(e.amount)}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <div className="shrink-0 px-5 py-3 border-t border-[#E8DFD8] flex items-center justify-between gap-3">
-              <p className="text-[11px] leading-relaxed text-[#A67C52]">點數拿到後 12 個月到期 先用先到期的 列出最近 50 筆 回報店家的點數 7 天後才入帳</p>
+            <div className="shrink-0 px-5 py-3 border-t border-[#E8D4BC] flex items-center justify-between gap-3">
+              <p className="text-[11px] leading-relaxed text-[#73533E]">點數拿到後 12 個月到期 先用先到期的 列出最近 50 筆 回報店家的點數 7 天後才入帳</p>
               {onOpenShop && (
-                <button type="button" onClick={() => { setOpen(false); onOpenShop(); }} className="shrink-0 px-4 py-2 rounded-xl text-sm font-black text-white bg-[#B88746]">去商店</button>
+                <button type="button" onClick={() => { setOpen(false); onOpenShop(); }} className="shrink-0 px-4 py-2 rounded-xl text-sm font-black text-[#42291C] bg-[#F6B55F]">去商店</button>
               )}
             </div>
           </div>
