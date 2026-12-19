@@ -22,8 +22,7 @@ import PointsPill from '@/components/PointsPill';
 import DailyRewards, { type RewardState } from '@/components/DailyRewards';
 import EarnDot from '@/components/EarnDot';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
-import { questionOf, negOf, mergeStatus, rankOf, sameStore, type CondStatus, type CondEvidence } from '@/lib/conditions';
-import type { GroundRow } from '@/lib/grounding';
+import { questionOf, negOf, mergeStatus, rankOf, type CondStatus, type CondEvidence } from '@/lib/conditions';
 import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, todayTW, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
@@ -525,12 +524,10 @@ export default function FullMapAIPortal() {
   const [displayedStores, setDisplayedStores] = useState<Store[]>([]);
   // 條件逐項查證：這次 AI 找店的條件、查證進度，以及兩種證據（飼主回報、AI 查證）
   const [wantedConds, setWantedConds] = useState<string[]>([]);
-  // AI 查證說符合 但在 Google 地點搜尋找不到、沒辦法放進列表的店數
-  const [aiOffList, setAiOffList] = useState(0);
   const [checkPending, setCheckPending] = useState(0); // 還在等幾個來源
   const allStoresRef = useRef<Store[]>([]);
   const lastCategoryRef = useRef<ServiceCategoryKey | null>(null); // 這次搜尋到的全部店家（卡片只放前幾家）
-  const condEvidenceRef = useRef<{ reports: Record<string, Record<string, { verdict: string; yes: number; no: number }>>; maps: GroundRow[]; web: GroundRow[] }>({ reports: {}, maps: [], web: [] });
+  const condEvidenceRef = useRef<{ reports: Record<string, Record<string, { verdict: string; yes: number; no: number }>> }>({ reports: {} });
   const cardIds = displayedStores.map(st => st.id).join(',');
   const firstCardIds = useRef('');
   useLayoutEffect(() => {
@@ -1040,9 +1037,8 @@ export default function FullMapAIPortal() {
     lastSearchRelaxedRef.current = false;
     // 新的搜尋：先清掉上一次的條件查證（AI 找店會在搜尋完再設定這次的條件）
     setWantedConds([]);
-    setAiOffList(0);
     setCheckPending(0);
-    condEvidenceRef.current = { reports: {}, maps: [], web: [] };
+    condEvidenceRef.current = { reports: {} };
 
     try {
       let searchLat = userLocation?.lat || 25.0330;
@@ -1242,23 +1238,18 @@ export default function FullMapAIPortal() {
     if (ok && window.innerWidth < 768) setAiPeek('🔍 AI 查證好了：Google 地圖評論與網路上的飼主分享，點這裡看');
     if (gid !== groundingSeq.current) return; // 已經開始新的搜尋
     // AI 查證提到的店要出現在列表裡（兩邊是分開查的：列表是 Google 地點搜尋 AI 查證是 Gemini 自己挑店）
-    // Google 地圖來源有地點 ID：直接查那個地點補進來；網路分享只有店名：有條件時才用店名查
+    // 只用 Google 地圖查證回傳的地點 ID（條款准許拿出來用）：不在列表的就查那個地點補進來
+    // AI 回答的文字只在對話裡完整顯示 不拆開分析 也不拿來標「符合」（Gemini API 條款：不可修改 抽取或分析查證結果）
     const citedIds = result?.maps?.citedPlaceIds || [];
-    const rows = g.features.length ? [...(result?.maps?.rows || []), ...(result?.search?.rows || [])] : [];
-    const added = await findOffListStores(citedIds, rows, g.radiusKm, lat, lng);
+    const added = await findOffListStores(citedIds, g.radiusKm, lat, lng);
     if (gid !== groundingSeq.current) return;
     const seen = new Set(allStoresRef.current.map(st => st.id));
-    // 兩筆 AI 結果可能查到同一家：邊加邊記 避免重複卡片
-    const fresh = added.stores.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
-    // 地圖上：AI 查證有引用到的店加小標記
-    const cited = new Set([...citedIds, ...fresh.map(st => st.id)]);
+    const fresh = added.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
+    const cited = new Set(citedIds);
     const mark = (st: Store) => (cited.has(st.id) ? { ...st, aiMentioned: true } : st);
     allStoresRef.current = [...allStoresRef.current, ...fresh].map(mark);
     if (g.features.length) {
-      // 有條件：AI 查證逐家逐條件的判斷，併進卡片標示並重新排序（符合的店會補進卡片）
-      setAiOffList(added.missing);
-      condEvidenceRef.current.maps = result?.maps?.rows || [];
-      condEvidenceRef.current.web = result?.search?.rows || [];
+      // 有條件：卡片的逐條件標示只用飼主回報 AI 提到的店一起補進卡片
       setCheckPending(n => Math.max(0, n - 1));
       applyChecks(g.features);
     } else if (cited.size) {
@@ -1273,65 +1264,22 @@ export default function FullMapAIPortal() {
     }
   };
 
-  // 找出 AI 查證提到、但不在列表裡的店，查 Google 地點補進來
-  // citedIds：Google 地圖來源引用到的地點（沒條件時就是 AI 推薦的店）
-  // rows：有條件時逐家判斷的每一行；至少一個條件「符合」才補 只有店名的用店名查
-  // missing：AI 說符合、但在 Google 地圖上找不到 或離太遠的店數
-  const findOffListStores = async (citedIds: string[], rows: GroundRow[], radiusKm: number, lat: number, lng: number): Promise<{ stores: Store[]; missing: number }> => {
-    const known = allStoresRef.current;
-    const inListById = (ids: string[]) => known.some(st => ids.includes(st.id));
-    const inListByName = (name: string) => known.some(st => sameStore(name, st.name));
-    const near = (st: Store) => (st.distanceKm ?? 0) <= radiusKm * 1.5; // Google 的範圍只是偏好 太遠的不算
-
-    // 1. 有地點 ID 的：沒條件時是全部引用到的店 有條件時是說符合的那幾行
-    const yesRows = rows.filter(r => Object.values(r.conds).some(v => v === 'yes'));
-    const idRows = yesRows.filter(r => r.placeIds.length);
-    const wantIds = Array.from(new Set(
-      rows.length ? idRows.filter(r => !inListById(r.placeIds)).map(r => r.placeIds[0]) : citedIds.filter(id => !inListById([id])),
-    )).slice(0, 5);
-    // 2. 只有店名的（網路分享）
-    const nameRows: GroundRow[] = [];
-    for (const r of yesRows) {
-      if (r.placeIds.length || inListByName(r.name)) continue;
-      if (nameRows.some(w => sameStore(w.name, r.name))) continue;
-      nameRows.push(r);
+  // AI 查證（Google 地圖）引用到、但不在列表裡的地點：用地點 ID 查基本資料補進來（最多 5 家 太遠的不算）
+  const findOffListStores = async (citedIds: string[], radiusKm: number, lat: number, lng: number): Promise<Store[]> => {
+    const known = new Set(allStoresRef.current.map(st => st.id));
+    const ids = Array.from(new Set(citedIds.filter(id => !known.has(id)))).slice(0, 5);
+    if (!ids.length) return [];
+    try {
+      const res = await fetch('/api/places/by-ids', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) });
+      if (!res.ok) return [];
+      const list: any[] = (await res.json()).results || [];
+      return list.map(x => placeToStore(x, lat, lng)).filter(st => (st.distanceKm ?? 0) <= radiusKm * 1.5);
+    } catch {
+      return [];
     }
-
-    const byId = async (): Promise<Store[]> => {
-      if (!wantIds.length) return [];
-      try {
-        const res = await fetch('/api/places/by-ids', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: wantIds }) });
-        if (!res.ok) return [];
-        const list: any[] = (await res.json()).results || [];
-        return list.map(x => placeToStore(x, lat, lng)).filter(near);
-      } catch {
-        return [];
-      }
-    };
-    const byName = (r: GroundRow) => (async (): Promise<Store | null> => {
-      try {
-        const q = new URLSearchParams({ keyword: r.name.slice(0, 60), lat: String(lat), lng: String(lng), radius: String(Math.round(Math.min(radiusKm, 20) * 1000)) });
-        const res = await fetch(`/api/places?${q}`);
-        if (!res.ok) return null;
-        const list: any[] = (await res.json()).results || [];
-        const hit = list.find(x => sameStore(r.name, String(x.name || '')));
-        if (!hit) return null;
-        const st = placeToStore(hit, lat, lng);
-        return near(st) ? st : null;
-      } catch {
-        return null;
-      }
-    })();
-    const [idStores, nameStores] = await Promise.all([byId(), Promise.all(nameRows.slice(0, 3).map(byName))]);
-    const stores = [...idStores, ...nameStores.filter((x): x is Store => !!x)];
-    // 有條件時才算「對不到」：說符合的店 最後還是不在列表（也不是剛補進來的）
-    const all = [...known, ...stores];
-    const unresolved = yesRows.filter(r => !all.some(st => (r.placeIds.length ? r.placeIds.includes(st.id) : sameStore(r.name, st.name))));
-    const missing = unresolved.filter((r, i) => unresolved.findIndex(o => sameStore(o.name, r.name) || o.name === r.name) === i).length; // 地圖與網路講到同一家只算一次
-    return { stores, missing };
   };
 
-  // 依兩種證據算出每家店每個條件的狀態，再排序：全部符合 > 部分符合 > 未查證 > 說法不一 > 不符合
+  // 依飼主回報算出每家店每個條件的狀態，再排序：全部符合 > 部分符合 > 未回報 > 說法不一 > 不符合；同級時 AI 查證提到的店在前
   const applyChecks = (conds: string[]) => {
     const ev = condEvidenceRef.current;
     const evaluate = (st: Store): Store => {
@@ -1345,17 +1293,6 @@ export default function FullMapAIPortal() {
           statuses.push(rep.verdict === 'yes' ? 'yes' : rep.verdict === 'no' ? 'no' : 'mixed');
           sources.push({ kind: 'report', label: `飼主回報：是 ${rep.yes}・否 ${rep.no}` });
         }
-        for (const [kind, rows] of [['maps', ev.maps], ['web', ev.web]] as const) {
-          const byId = rows.find(r => r.placeIds.includes(st.id));
-          const row = byId || rows.find(r => !r.placeIds.length && sameStore(r.name, st.name));
-          let v = row?.conds[c];
-          // 只靠店名比對到的（網路分享）不標「不符合」，避免把別家店的說法掛到這家
-          if (!byId && v === 'no') v = 'unknown';
-          if (!row || !v || v === 'unknown') continue;
-          statuses.push(v);
-          for (const src of row.sources.slice(0, 2)) sources.push({ kind, label: src.title, uri: src.uri });
-          if (!row.sources.length) sources.push({ kind, label: kind === 'maps' ? 'AI 查證（Google Maps）' : 'AI 查證（網路分享）' });
-        }
         checks[c] = { status: mergeStatus(statuses), sources };
       }
       return { ...st, checks };
@@ -1366,8 +1303,9 @@ export default function FullMapAIPortal() {
     setStores(all);
     setDisplayedStores(prev => {
       const shown = prev.map(st => all.find(a => a.id === st.id) || evaluate(st));
-      const extra = all.filter(a => !shown.some(x => x.id === a.id) && rank(a) <= 1);
-      return [...shown, ...extra].map((st, i) => ({ st, i })).sort((a, b) => rank(a.st) - rank(b.st) || a.i - b.i).map(x => x.st).slice(0, Math.max(5, shown.length));
+      const extra = all.filter(a => !shown.some(x => x.id === a.id) && (rank(a) <= 1 || a.aiMentioned));
+      const ai = (st: Store) => (st.aiMentioned ? 0 : 1);
+      return [...shown, ...extra].map((st, i) => ({ st, i })).sort((a, b) => rank(a.st) - rank(b.st) || ai(a.st) - ai(b.st) || a.i - b.i).map(x => x.st).slice(0, Math.max(5, shown.length));
     });
   };
 
@@ -1842,8 +1780,8 @@ export default function FullMapAIPortal() {
         {wantedConds.length > 0 && (
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
             {/* 最重要的放最前面：窄的時候後面會被截掉 */}
-            <span className="truncate" title={`Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性${aiOffList > 0 ? `；AI 另提到 ${aiOffList} 家在 Google 地圖上查不到，沒有列入` : ''}`}>
-              <b className="font-black">{displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家查證符合</b>（{wantedConds.join('＋')}）・共 {displayedStores.length} 家{aiOffList > 0 ? `・另 ${aiOffList} 家地圖查無` : ''}・Pawink 查證排序
+            <span className="truncate" title="AI 查證提到：Google 地圖查證的回答裡有提到這家（條件是否符合請看對話裡 AI 的原文）；飼主回報符合：去過的飼主回報有這個條件">
+              <b className="font-black">AI 查證提到 {displayedStores.filter(st => st.aiMentioned).length} 家</b>・飼主回報符合 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家（{wantedConds.join('＋')}）・共 {displayedStores.length} 家
             </span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
@@ -1889,19 +1827,19 @@ export default function FullMapAIPortal() {
                       <span aria-hidden="true">{store.rating}</span>
                     </span>
                   )}
-                  {store.aiMentioned && !wantedConds.length && (
-                    <span className="hidden md:inline text-[10px] text-[#4D8B6F] bg-[#EAF3EE] rounded px-1 truncate" title="AI 依 Google 地圖資訊整理時提到這家；未提到不代表不符合">🔍 AI 有提到</span>
+                  {store.aiMentioned && (
+                    <span className="shrink-0 text-[10px] font-black text-[#4D8B6F] bg-[#EAF3EE] rounded px-1 whitespace-nowrap" title="AI 依 Google 地圖查證時提到這家，內容請看對話裡的原文；未提到不代表不符合">🔍 AI 提到</span>
                   )}
                 </div>
-                {/* 每個條件各自的查證狀態：✓ 已查證／未查證／✗ 不符合 */}
+                {/* 每個條件的飼主回報：✓ 有回報符合／尚無回報／✗ 回報不符合（AI 查證只在對話裡看原文 不標在這裡） */}
                 {wantedConds.length > 0 && (
                   <div className="flex flex-wrap gap-0.5 mt-0.5 pb-0.5">
                     {wantedConds.map(c => {
                       const st = store.checks?.[c]?.status;
-                      const label = st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : checkPending > 0 && !store.checks ? `${c}：查證中` : `${c}：未查證`;
+                      const label = st === 'yes' ? `✓ 飼主回報：${c}` : st === 'no' ? `✗ 飼主回報：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：回報不一` : checkPending > 0 && !store.checks ? `${c}：讀取中` : `${c}：尚無回報`;
                       const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : st === 'mixed' ? 'bg-[#FFF4E0] text-[#A86412]' : 'bg-[#F1ECE6] text-[#73533E]';
-                      // 手機卡片窄：用短標示（✓ 已查證、✗ 不符合），點開店家可看完整說明與來源
-                      const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : st === 'mixed' ? `⚠ ${c}` : checkPending > 0 && !store.checks ? `${c} 查證中` : `${c} 未查證`;
+                      // 手機卡片窄：用短標示，點開店家可看完整說明
+                      const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : st === 'mixed' ? `⚠ ${c}` : checkPending > 0 && !store.checks ? `${c} 讀取中` : `${c} 尚無回報`;
                       return (
                         <span key={c} className={`text-[10px] font-black leading-tight rounded px-1 py-0.5 whitespace-nowrap max-w-full truncate ${tone}`}>
                           <span className="md:hidden" aria-hidden="true">{short}</span><span className="hidden md:inline">{label}</span><span className="sr-only md:hidden">{label}</span>
@@ -2088,17 +2026,17 @@ export default function FullMapAIPortal() {
                 </div>
               </div>
 
-              {/* 條件逐項查證：每個條件的結論與證據來源 */}
+              {/* 條件逐項：飼主回報的結論（AI 查證的內容只在對話裡看原文） */}
               {wantedConds.length > 0 && selectedDetailStore.checks && (
                 <div className="mx-0 mb-3 rounded-2xl border border-[#E8D4BC] bg-white p-3 space-y-2">
-                  <p className="text-xs font-black text-[#42291C]">你的條件查證</p>
+                  <p className="text-xs font-black text-[#42291C]">你的條件：飼主回報</p>
                   {wantedConds.map(c => {
                     const ck = selectedDetailStore.checks?.[c];
                     const st = ck?.status || 'unknown';
                     return (
                       <div key={c} className="text-xs">
                         <p className={`font-black ${st === 'yes' ? 'text-[#3B6E57]' : st === 'no' ? 'text-[#B4382B]' : st === 'mixed' ? 'text-[#A86412]' : 'text-[#73533E]'}`}>
-                          {st === 'yes' ? `✓ 已查證：${c}` : st === 'no' ? `✗ 不符合：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：說法不一` : `${c}：未查證（沒有找到證據，不代表不符合，可打電話確認）`}
+                          {st === 'yes' ? `✓ 飼主回報：${c}` : st === 'no' ? `✗ 飼主回報：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：回報不一` : `${c}：尚無飼主回報（不代表不符合，可打電話確認，去過也歡迎回報）`}
                         </p>
                         {ck?.sources.map((src, i) => (
                           <p key={i} className="mt-0.5 pl-3 text-[11px] text-[#73533E] truncate">
