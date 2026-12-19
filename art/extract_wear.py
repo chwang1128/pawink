@@ -12,6 +12,8 @@ dressed_path, sku, outdir, shiba = sys.argv[1], sys.argv[2], sys.argv[3], sys.ar
 OPEN_IT = int(sys.argv[5]) if len(sys.argv) > 5 else 2
 MIN_FRAC = float(sys.argv[6]) if len(sys.argv) > 6 else 0.15
 THRESH = float(sys.argv[7]) if len(sys.argv) > 7 else 55
+# 第 8 個參數 pink：配件主色是粉紅（例如生日帽）跟柴犬毛色接近 改用「粉紅種子＋差異」找配件 只留碰到粉紅的區塊
+COLOR = sys.argv[8] if len(sys.argv) > 8 else ''
 W, H, cols, rows = 1536, 1024, 6, 3
 cw, ch = W // cols, H // rows
 D = Image.open(dressed_path).convert('RGB').resize((W, H), Image.LANCZOS)
@@ -47,6 +49,24 @@ for i, p in enumerate(POSES):
     notbg = ~((lum > 238) & (sat < 16))
     outside = ndimage.binary_erosion(Ocell_alpha < 0.5, iterations=3)  # 原本是背景的地方：多出來的東西都算
     mask = notbg & (outside | (diff > THRESH))
+    if COLOR == 'pink':
+        R, G, B = Da[..., 0], Da[..., 1], Da[..., 2]
+        changed = notbg & (outside | (diff > THRESH * 0.6))
+        # 粉紅帽：B 接近 G；柴犬橘毛與金點：B 遠小於 G
+        pink = changed & (R - G > 30) & (B > G - 18) & (R > 140)
+        seed = ndimage.binary_opening(pink, iterations=1)
+        orange = (B < G - 35) & (R - B > 90)
+        cand = changed & ~orange            # 先拿掉橘色（毛、金點）
+        lab0, _ = ndimage.label(cand)
+        keep = np.unique(lab0[seed]); keep = keep[keep > 0]
+        mask = np.isin(lab0, keep)
+        mask = ndimage.binary_fill_holes(ndimage.binary_closing(mask, iterations=3))  # 金點被粉紅包住 補回來
+        # 帽子是凸的（圓錐＋毛球）：用凸包補平帽緣被當成橘毛拿掉的金點缺口
+        if mask.any():
+            pts = cv2.findNonZero(mask.astype(np.uint8))
+            hull = cv2.convexHull(pts)
+            hm = np.zeros(mask.shape, np.uint8); cv2.fillPoly(hm, [hull], 1)
+            mask = hm.astype(bool) & notbg
     if OPEN_IT: mask = ndimage.binary_opening(mask, iterations=OPEN_IT)
     lab, n = ndimage.label(mask)
     if n:

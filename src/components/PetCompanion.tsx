@@ -41,6 +41,7 @@ const WEAR_INFO: Record<string, { name: string; short: string; slot: string }> =
   bandana_red: { name: '紅色領巾', short: '領巾', slot: 'neck' }, bell_collar: { name: '鈴鐺項圈', short: '項圈', slot: 'neck' },
   round_glasses: { name: '圓框眼鏡', short: '眼鏡', slot: 'face' }, beanie: { name: '毛線帽', short: '毛線帽', slot: 'head' },
   straw_hat: { name: '草帽', short: '草帽', slot: 'head' }, backpack: { name: '小背包', short: '背包', slot: 'back' },
+  birthday_hat: { name: '生日派對帽', short: '生日帽', slot: 'head' }, anniv_bandana: { name: '紀念日金領巾', short: '金領巾', slot: 'neck' },
 };
 const SPEED = 110; // 走路速度 px/秒
 const MIN_KEY = 'pawink_pet_min';

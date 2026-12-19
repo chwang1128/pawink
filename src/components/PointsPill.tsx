@@ -104,7 +104,7 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
 
       {/* 提示和明細掛在頁面最上層 才不會被頁首圖層下面的分類列 AI 按鈕蓋住 */}
       {toast && createPortal(
-        <div role="status" className="fixed left-1/2 -translate-x-1/2 top-[112px] md:top-[84px] z-[140] whitespace-nowrap rounded-full bg-[#38312D]/90 text-white text-sm font-black px-4 py-2 shadow-lg animate-in fade-in slide-in-from-top-1 pointer-events-none">
+        <div role="status" className="fixed left-1/2 -translate-x-1/2 top-[150px] md:top-[84px] z-[140] whitespace-nowrap rounded-full bg-[#38312D]/90 text-white text-sm font-black px-4 py-2 shadow-lg animate-in fade-in slide-in-from-top-1 pointer-events-none">
           {toast}
         </div>,
         document.body,
