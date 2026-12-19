@@ -104,6 +104,9 @@ model Pet {
   neutered        Boolean?  // 絕育：true 已絕育 false 未絕育 null 未填
   checkupLastDate DateTime? // 上次年度健檢
   adoptedAt       DateTime? // 到家日（紀念日送幣）
+  // 生日／到家日最後一次被修改的時間：改完 30 天內不發紀念日獎勵（防止改成今天馬上領）
+  birthdaySetAt   DateTime?
+  adoptedAtSetAt  DateTime?
   weightLogs    PetWeightLog[]
   vaccines      VaccineRecord[]
   virtualPet    VirtualPet?

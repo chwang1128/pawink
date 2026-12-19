@@ -125,6 +125,7 @@ export async function rewardedFields(userId: string, petId: string): Promise<Pro
 // 當天登入可以領 100 P＋限定裝扮 每隻每年各一次（refId 帶年份）
 
 export type CelebrationKind = 'birthday' | 'anniversary';
+export const CELEBRATION_LOCK_DAYS = 30;
 export const CELEBRATION_LABEL: Record<CelebrationKind, string> = { birthday: '毛孩生日禮', anniversary: '到家紀念日禮' };
 const LIMITED_SKU = (k: CelebrationKind) => ITEMS.find(i => i.limited === k)!.sku;
 
@@ -143,7 +144,7 @@ export async function celebrationsToday(userId: string) {
   const today = todayTW();
   const pets = await prisma.pet.findMany({
     where: { ownerId: userId }, orderBy: { createdAt: 'asc' }, take: REWARD_PET_LIMIT,
-    select: { id: true, name: true, birthday: true, adoptedAt: true },
+    select: { id: true, name: true, birthday: true, adoptedAt: true, birthdaySetAt: true, adoptedAtSetAt: true },
   });
   const out: Array<{ petId: string; petName: string; kind: CelebrationKind; points: number; sku: string; claimed: boolean; years: number | null }> = [];
   for (const p of pets) {
@@ -151,6 +152,9 @@ export async function celebrationsToday(userId: string) {
       const d = kind === 'birthday' ? p.birthday : p.adoptedAt;
       // 當年剛出生或剛到家（同一天）不算紀念日
       if (!isSameDay(d, today) || d!.toISOString().slice(0, 10) === today) continue;
+      // 日期剛改過（30 天內）不發：避免把日期改成今天馬上領
+      const setAt = kind === 'birthday' ? p.birthdaySetAt : p.adoptedAtSetAt;
+      if (setAt && Date.now() - setAt.getTime() < CELEBRATION_LOCK_DAYS * DAY) continue;
       const refId = `${p.id}:${today.slice(0, 4)}`;
       const got = await prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: kind, refId } }, select: { id: true } });
       out.push({ petId: p.id, petName: p.name, kind, points: CELEBRATION_POINTS, sku: LIMITED_SKU(kind), claimed: !!got, years: Number(today.slice(0, 4)) - d!.getUTCFullYear() });
@@ -163,14 +167,18 @@ export async function celebrationsToday(userId: string) {
 export async function claimCelebration(userId: string, petId: string, kind: CelebrationKind) {
   const list = await celebrationsToday(userId);
   const c = list.find(x => x.petId === petId && x.kind === kind);
-  if (!c) return { ok: false as const, error: '今天不是這個紀念日' };
+  if (!c) return { ok: false as const, error: '這個紀念日已經過了' };
   if (c.claimed) return { ok: false as const, error: '今年已經領過了' };
-  const got = await grant(userId, kind, `${petId}:${todayTW().slice(0, 4)}`, CELEBRATION_POINTS);
-  if (got === 0) return { ok: false as const, error: '今年已經領過了' };
-  await prisma.inventory.upsert({
-    where: { userId_sku: { userId, sku: c.sku } },
-    create: { userId, sku: c.sku, qty: 1 },
-    update: {},
-  });
-  return { ok: true as const, got, sku: c.sku };
+  // 發點和送裝扮放在同一筆交易：不會只發了點卻沒拿到裝扮
+  try {
+    await prisma.$transaction([
+      prisma.pointLedger.create({ data: { userId, amount: CELEBRATION_POINTS, reason: kind, refId: `${petId}:${todayTW().slice(0, 4)}`, status: 'granted' } }),
+      prisma.user.update({ where: { id: userId }, data: { points: { increment: CELEBRATION_POINTS } } }),
+      prisma.inventory.upsert({ where: { userId_sku: { userId, sku: c.sku } }, create: { userId, sku: c.sku, qty: 1 }, update: {} }),
+    ]);
+  } catch (e: any) {
+    if (e?.code === 'P2002') return { ok: false as const, error: '今年已經領過了' };
+    throw e;
+  }
+  return { ok: true as const, got: CELEBRATION_POINTS, sku: c.sku };
 }
