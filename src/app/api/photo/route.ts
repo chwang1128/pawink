@@ -31,8 +31,8 @@ export async function GET(req: Request) {
       status: 302,
       headers: {
         Location: data.photoUri,
-        // 只讓使用者自己的瀏覽器短暫快取，不放進共用 CDN
-        'Cache-Control': 'private, max-age=3600',
+        // 不快取：Google 條款只准快取地點 ID 與經緯度，照片網址也不留（瀏覽器與 CDN 都不存）
+        'Cache-Control': 'no-store',
       },
     });
   } catch (err: any) {
