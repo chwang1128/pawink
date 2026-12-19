@@ -5,6 +5,9 @@ import { cookies } from 'next/headers';
 import { adoptAnonReports, pointsSummary } from '@/lib/report-trust';
 import { ANON_COOKIE } from '@/lib/report-questions';
 
+// 依登入者回傳不同內容 不能在部署時先存成固定回應
+export const dynamic = 'force-dynamic';
+
 // 目前登入者的點數：points 已入帳、pending 確認中（7 天後入帳）
 export async function GET() {
   const userId = await getCurrentUserId();

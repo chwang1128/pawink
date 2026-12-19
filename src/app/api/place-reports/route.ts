@@ -56,6 +56,9 @@ async function summary(placeId: string, kind: ReportKind, userId: string | null,
   return { questions, tally, mine, myFlags, loggedIn: !!userId };
 }
 
+// 依登入者回傳不同內容 不能在部署時先存成固定回應
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const placeId = searchParams.get('placeId') || '';
