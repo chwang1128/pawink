@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { searchPlaces, photoProxyUrl, detailsToken, locationToken, PlacesApiError } from '@/lib/places';
+import { searchPlaces, toSearchResult, PlacesApiError } from '@/lib/places';
 import { isServiceCategory, cleanResults } from '@/lib/service-categories';
 
 export const dynamic = 'force-dynamic';
@@ -40,21 +40,7 @@ export async function GET(req: Request) {
     }
 
     // 回傳格式沿用舊版 Places API 的欄位名稱，前端不需要改
-    const results = places.map((p) => ({
-      place_id: p.id,
-      name: p.name,
-      formatted_address: p.address,
-      geometry: { location: { lat: p.lat, lng: p.lng } },
-      rating: p.rating ?? undefined,
-      user_ratings_total: p.userRatingCount ?? undefined,
-      primaryType: p.primaryType ?? undefined,
-      photoUrl: photoProxyUrl(p.photoName),
-      photoAttributions: p.photoAttributions,
-      // 點開店家時向 /api/place-details 出示的憑證
-      detailsToken: detailsToken(p.id),
-      // 現場回報用：店家座標的簽章
-      locToken: locationToken(p.id, p.lat, p.lng),
-    }));
+    const results = places.map(toSearchResult);
 
     return NextResponse.json({ results, relaxed });
   } catch (error: any) {

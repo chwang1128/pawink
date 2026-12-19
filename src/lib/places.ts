@@ -136,6 +136,36 @@ export async function searchPlaces(query: string, opts: SearchTextOptions): Prom
     }));
 }
 
+// 用地點 ID 查基本資料（AI 查證從 Google 地圖找到、但不在搜尋結果裡的店 要補進列表）
+// 計費：欄位與 Text Search 同級（Place Details Pro），只查基本欄位 不查評論
+const SUMMARY_FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'photos', 'primaryType'].join(',');
+
+export async function getPlaceSummary(placeId: string): Promise<PlaceSummary | null> {
+  if (!PLACE_ID_PATTERN.test(placeId)) return null;
+  const apiKey = getServerMapsKey();
+  if (!apiKey) throw new PlacesApiError('伺服器未設定 Google Maps 金鑰', 500);
+  const res = await fetch(`${PLACES_BASE}/places/${placeId}?languageCode=zh-TW&regionCode=TW`, {
+    headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': SUMMARY_FIELDS },
+    cache: 'no-store',
+  });
+  const p = await res.json().catch(() => ({}));
+  if (res.status === 404) return null;
+  if (!res.ok) throw new PlacesApiError(p?.error?.message || `Places API 回應 ${res.status}`, res.status);
+  if (!p?.id || !isNum(p.location?.latitude) || !isNum(p.location?.longitude)) return null;
+  return {
+    id: p.id,
+    name: p.displayName?.text || '',
+    address: p.formattedAddress || '',
+    lat: p.location.latitude,
+    lng: p.location.longitude,
+    rating: isNum(p.rating) ? p.rating : null,
+    userRatingCount: isNum(p.userRatingCount) ? p.userRatingCount : null,
+    photoName: p.photos?.[0]?.name || null,
+    photoAttributions: toAttributions(p.photos?.[0]?.authorAttributions),
+    primaryType: typeof p.primaryType === 'string' ? p.primaryType : null,
+  };
+}
+
 // ---- 店家詳細資料（評論、營業時間、電話） ----
 
 export interface PlaceReview {
@@ -352,4 +382,23 @@ export function verifyLocationToken(placeId: string, lat: number, lng: number, t
   const expected = Buffer.from(signPhoto(`loc:${placeId}:${fixed(lat)},${fixed(lng)}`, expNum));
   const given = Buffer.from(sig);
   return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+// 回給前端的店家格式（沿用舊版 Places API 的欄位名稱）：/api/places 與 /api/places/by-ids 共用
+export function toSearchResult(p: PlaceSummary) {
+  return {
+    place_id: p.id,
+    name: p.name,
+    formatted_address: p.address,
+    geometry: { location: { lat: p.lat, lng: p.lng } },
+    rating: p.rating ?? undefined,
+    user_ratings_total: p.userRatingCount ?? undefined,
+    primaryType: p.primaryType ?? undefined,
+    photoUrl: photoProxyUrl(p.photoName),
+    photoAttributions: p.photoAttributions,
+    // 點開店家時向 /api/place-details 出示的憑證
+    detailsToken: detailsToken(p.id),
+    // 現場回報用：店家座標的簽章
+    locToken: locationToken(p.id, p.lat, p.lng),
+  };
 }
