@@ -1,5 +1,6 @@
 'use client';
 
+import EarnDot from '@/components/EarnDot';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Walker } from '@/components/petMapWalker';
 import { WEAR, wearLayout } from '@/lib/vpet/wear';
@@ -65,7 +66,7 @@ function useIsDesktop() {
 }
 
 export default function PetCompanion({
-  loggedIn, guestName, hidden, hasCarousel, carouselTall, hasFeatured, chatOpen, chatWide, onPoints, onLogin, getMap, stores, walkHome, onShop, refreshKey,
+  loggedIn, guestName, hidden, hasCarousel, carouselTall, hasFeatured, chatOpen, chatWide, onPoints, onLogin, getMap, stores, walkHome, onShop, refreshKey, care, onRewards,
 }: {
   loggedIn: boolean;
   guestName: string;
@@ -82,6 +83,8 @@ export default function PetCompanion({
   walkHome: { lat: number; lng: number } | null; // 散步的中心（使用者位置；沒有就用地圖中心）
   onShop: (tab?: 'use' | 'toy' | 'wear') => void; // 打開商店（可指定分頁）
   refreshKey?: number; // 在商店買完東西後 +1，重新讀背包
+  care?: { feed: boolean; pet: boolean; play: boolean; claimed: boolean } | null; // 今天的照顧任務（畫小紅點：還沒做的那幾項）
+  onRewards?: (rewards: any) => void; // 做完動作後把伺服器最新的任務狀態交回上層
 }) {
   const desktop = useIsDesktop();
   const [vw, setVw] = useState(1280);
@@ -156,6 +159,11 @@ export default function PetCompanion({
   const hungry = !memorial && stats.fullness < 30;
   const dirty = !memorial && stats.cleanliness < 30;
   const lonely = !memorial && stats.mood < 30;
+  // 小紅點：今天的照顧任務還沒領獎 而且這一項還沒做（紀念模式只能摸摸）
+  const careOpen = loggedIn && !!care && !care.claimed;
+  const earnFeed = careOpen && !memorial && !care!.feed;
+  const earnPlay = careOpen && !memorial && !care!.play;
+  const earnPet = careOpen && !care!.pet;
 
   // ---- 讀取 ----
   useEffect(() => {
@@ -227,11 +235,12 @@ export default function PetCompanion({
       if (!mounted.current) return { ok: true };
       setSnap(prev => ({ ...(prev || { loggedIn: true }), ...j }));
       if (typeof j.points === 'number') onPoints?.(j.points, j.pending ?? 0);
+      if (j.rewards) onRewards?.(j.rewards);
       return { ok: true, gainedXp: j.result?.gainedXp };
     } catch {
       return { ok: false, error: '網路不穩，等一下再試' };
     }
-  }, [loggedIn, onPoints]);
+  }, [loggedIn, onPoints, onRewards]);
   const guestApply = (d: Partial<Stats>) => setGuest(g => ({
     fullness: Math.min(100, g.fullness + (d.fullness ?? 0)),
     cleanliness: Math.min(100, g.cleanliness + (d.cleanliness ?? 0)),
@@ -523,6 +532,7 @@ export default function PetCompanion({
           ? <span className="flex flex-col items-center justify-center h-full text-[10px] font-black text-[#814819]"><img src={SPRITE.walk} alt="" className="w-10 h-8 object-contain" draggable={false} />散步中</span>
           : <img src={asleep ? SPRITE.sleep : hungry ? SPRITE.hungry : SPRITE.sit} alt="" className="w-full h-full object-contain p-1" draggable={false} />}
         {(hungry || dirty || lonely) && <span className="absolute top-1 right-1 w-3 h-3 rounded-full bg-[#E46B6B] ring-2 ring-white" aria-hidden="true" />}
+        <EarnDot show={!(hungry || dirty || lonely) && (earnFeed || earnPlay || earnPet)} className="top-1 right-1" label="今天的照顧任務還沒做完" />
       </button>
     );
   }
@@ -579,7 +589,7 @@ export default function PetCompanion({
                 onPointerDown={e => { if (out !== 'home') { e.preventDefault(); if (out === 'out') callBack(); setOpenCat(cat.key); return; } if (first) startDrag(e, first, () => setOpenCat(o => (o === cat.key ? null : cat.key))); }}
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenCat(o => (o === cat.key ? null : cat.key)); } }}
                 aria-expanded={open}
-                aria-label={`${cat.label}，${status}${low ? '，偏低' : ''}`}
+                aria-label={`${cat.label}，${status}${low ? '，偏低' : ''}${(cat.key === 'food' ? earnFeed : earnPlay) ? '，今天的照顧任務還沒做' : ''}`}
                 title={status}
                 className={`${toolBtn} ${open ? 'bg-[#F8ECDC]' : 'hover:bg-[#F8ECDC]'}`}
                 style={{ width: 48 }}
@@ -592,6 +602,7 @@ export default function PetCompanion({
                   )}
                   <img src={first?.img ?? PROP.bowl} alt="" draggable={false} className={`${cat.rings.length > 1 ? 'w-6 h-6' : 'w-7 h-7'} object-contain pointer-events-none`} />
                   {low && <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#C0705A] text-white text-[9px] font-black leading-[14px] text-center" aria-hidden="true">!</span>}
+                  <EarnDot show={!low && (cat.key === 'food' ? earnFeed : earnPlay)} />
                 </span>
                 <span className={`text-[9px] font-bold leading-tight ${low ? 'text-[#C0705A]' : 'text-[#73533E]'}`}>{cat.label}</span>
               </button>
@@ -668,10 +679,11 @@ export default function PetCompanion({
               ref={petBtn}
               type="button"
               onClick={onPetClick}
-              aria-label={asleep ? `${name} 睡著了，點一下叫醒牠` : `${name}：點頭摸摸，點身體逗牠`}
+              aria-label={`${asleep ? `${name} 睡著了，點一下叫醒牠` : `${name}：點頭摸摸，點身體逗牠`}${earnPet ? '，今天還沒摸摸' : ''}`}
               className="absolute bottom-1 pointer-events-auto cursor-pointer focus:outline-none"
               style={{ left: x - PET_H * 0.6, width: PET_H * 1.2, height: PET_H }}
             >
+              <EarnDot show={earnPet} className="top-1 right-[22%] z-[2]" />
               <div key={`${hop}-${pose}`} className={`w-full h-full ${['petted', 'belly', 'shake', 'stretch'].includes(pose) ? 'animate-[petsquash_.45s_ease-out]' : 'animate-[pethop_.5s_ease-out]'}`} style={{ transformOrigin: '50% 100%' }}>
                 <div className={`relative w-full h-full ${effPose === 'walk' || effPose === 'run' ? 'animate-[petwalk_.32s_ease-in-out_infinite]' : effPose === 'idle' || effPose === 'sit' || effPose === 'sleep' ? 'animate-[petidle_3s_ease-in-out_infinite]' : effPose === 'shake' ? 'animate-[petshake_.18s_linear_infinite]' : ''}`}>
                   <div className="absolute inset-0" style={{ transform: flip ? 'scaleX(-1)' : undefined }}>
@@ -753,10 +765,11 @@ export default function PetCompanion({
               ref={petBtn}
               type="button"
               onClick={onPetClick}
-              aria-label={asleep ? `${name} 睡著了，點一下叫醒牠` : `${name}：點頭摸摸，點身體逗牠`}
+              aria-label={`${asleep ? `${name} 睡著了，點一下叫醒牠` : `${name}：點頭摸摸，點身體逗牠`}${earnPet ? '，今天還沒摸摸' : ''}`}
               className="absolute bottom-1 pointer-events-auto cursor-pointer focus:outline-none"
               style={{ left: x - PET_H * 0.6, width: PET_H * 1.2, height: PET_H }}
             >
+              <EarnDot show={earnPet} className="top-1 right-[22%] z-[2]" />
               <div key={`${hop}-${pose}`} className={`w-full h-full ${['petted', 'belly', 'shake', 'stretch'].includes(pose) ? 'animate-[petsquash_.45s_ease-out]' : 'animate-[pethop_.5s_ease-out]'}`} style={{ transformOrigin: '50% 100%' }}>
                 <div className={`relative w-full h-full ${effPose === 'walk' || effPose === 'run' ? 'animate-[petwalk_.32s_ease-in-out_infinite]' : effPose === 'idle' || effPose === 'sit' || effPose === 'sleep' ? 'animate-[petidle_3s_ease-in-out_infinite]' : effPose === 'shake' ? 'animate-[petshake_.18s_linear_infinite]' : ''}`}>
                   <div className="absolute inset-0" style={{ transform: flip ? 'scaleX(-1)' : undefined }}>
