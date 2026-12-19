@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 const PetCompanion = dynamic(() => import('@/components/PetCompanion'), { ssr: false });
 const PetShop = dynamic(() => import('@/components/PetShop'), { ssr: false });
 import ReportPrompt, { type VisitStore } from '@/components/ReportPrompt';
+import PointsPill from '@/components/PointsPill';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
 import { questionOf, negOf, mergeStatus, rankOf, sameStore, type CondStatus, type CondEvidence } from '@/lib/conditions';
 import type { GroundRow } from '@/lib/grounding';
@@ -1175,8 +1176,11 @@ export default function FullMapAIPortal() {
           </div>
         </div>
 
-        {/* 右側：寵物生命檔案卡按鈕 */}
+        {/* 右側：P 幣餘額（登入後）＋寵物生命檔案卡按鈕 */}
         <div className="flex items-center space-x-1.5 md:space-x-2 pointer-events-auto min-w-0">
+          {coins !== null && (
+            <PointsPill coins={coins} pending={pendingCoins} onOpenShop={() => { setShopTab(undefined); setShopOpen(true); }} />
+          )}
           <button 
             onClick={() => {
               setPetTempProfile(petProfile);
@@ -1247,13 +1251,6 @@ export default function FullMapAIPortal() {
             </div>
           )}
 
-          {coins !== null && (
-            <a href="/pet" title="到毛孩樂園用點數" aria-label={`點數 ${coins} P，到毛孩樂園`} className={`${glassmorphism} hidden md:flex px-4 py-2.5 rounded-full text-sm font-black text-[#B88746] items-center space-x-1.5 bg-[#FFFDF9] hover:bg-[#F7F2EA]`}>
-              <Coins className="w-4 h-4 text-[#C59B63]" />
-              <span className="hidden md:inline">{coins.toLocaleString()} P</span>
-              {pendingCoins > 0 && <span className="hidden md:inline text-[11px] font-bold text-[#A67C52]">＋{pendingCoins} 確認中</span>}
-            </a>
-          )}
         </div>
       </header>
 
