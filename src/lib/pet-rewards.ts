@@ -17,6 +17,8 @@ export const PROFILE_FIELD_POINTS = 10;
 
 // 每個帳號只有前 3 隻毛孩（依建立順序）能領任務點數 避免開很多隻刷點
 export const REWARD_PET_LIMIT = 3;
+// 疫苗每隻每年最多領 4 次（幼犬貓基礎針 3～4 劑夠用 也避免把週期設很短來刷）
+export const VACCINE_REWARDS_PER_YEAR = 4;
 
 const DAY = 86400000;
 
@@ -69,6 +71,17 @@ export async function healthTaskStatus(userId: string, petId: string) {
         const next = last.createdAt.getTime() + minGapDays(task, pet, pet.vaccines[0]?.administeredAt) * DAY;
         canEarn = Date.now() >= next;
         if (!canEarn) nextDate = new Date(next + 8 * 3600000).toISOString().slice(0, 10);
+      }
+    }
+    if (task === 'vaccine' && canEarn && eligiblePet) {
+      const yearAgo = new Date(Date.now() - 365 * DAY);
+      const recent = await prisma.pointLedger.findMany({
+        where: { userId, reason: reasonOf('vaccine'), refId: { startsWith: `${petId}:` }, createdAt: { gte: yearAgo } },
+        orderBy: { createdAt: 'asc' }, select: { createdAt: true },
+      });
+      if (recent.length >= VACCINE_REWARDS_PER_YEAR) {
+        canEarn = false;
+        nextDate = new Date(recent[0].createdAt.getTime() + 365 * DAY + 8 * 3600000).toISOString().slice(0, 10);
       }
     }
     out[task] = { points: HEALTH_POINTS[task], canEarn, nextDate };

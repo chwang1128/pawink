@@ -405,6 +405,7 @@ export default function FullMapAIPortal() {
       if (task === 'weight') setWeightInput('');
       const label = { med: '驅蟲', vaccine: '疫苗', checkup: '年度健檢', weight: '體重' }[task];
       if (j.earned > 0) { showNotice(`已記錄${label}`); refreshPoints(); }
+      else if (j.stale) showNotice(`已補記${label} 比現有紀錄舊 所以不更新下次日期 也不發點`);
       else showNotice(`已記錄${label}（這個週期的點數已經領過了）`);
     } catch {
       showNotice('記錄失敗 請檢查網路後再試');
