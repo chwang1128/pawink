@@ -158,7 +158,7 @@ export default function PointsPill({ coins, pending, onOpenShop, className = '' 
               )}
             </div>
             <div className="shrink-0 px-5 py-3 border-t border-[#E8DFD8] flex items-center justify-between gap-3">
-              <p className="text-[11px] leading-relaxed text-[#A67C52]">回報店家的點數 7 天後才入帳 確認中的還不能用</p>
+              <p className="text-[11px] leading-relaxed text-[#A67C52]">列出最近 50 筆 回報店家的點數 7 天後才入帳 確認中的還不能用</p>
               {onOpenShop && (
                 <button type="button" onClick={() => { setOpen(false); onOpenShop(); }} className="shrink-0 px-4 py-2 rounded-xl text-sm font-black text-white bg-[#B88746]">去商店</button>
               )}

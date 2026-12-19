@@ -50,7 +50,7 @@ export async function GET(req: Request) {
       id: r.id, amount: r.amount, label: labelOf(r.reason, r.refId), status: r.status, at: r.createdAt.toISOString() as string | null,
     }));
     const showGift = gift > 0 && rows.length < limit;
-    if (showGift) items.push({ id: 'signup', amount: gift, label: REASON.signup, status: 'granted', at: null }); // User 沒有建立時間欄位 註冊禮不顯示日期
+    if (showGift) items.push({ id: 'signup', amount: gift, label: gift === 100 ? REASON.signup : '註冊禮與其他調整', status: 'granted', at: null }); // User 沒有建立時間欄位 註冊禮不顯示日期
     return NextResponse.json({
       loggedIn: true,
       balance: user.points,
