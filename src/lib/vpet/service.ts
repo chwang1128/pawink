@@ -204,6 +204,8 @@ export async function buy(userId: string, sku: string, qty: number, requestId: s
     }
     throw e;
   }
+  // 買完馬上對帳：扣掉的點數先從最早到期的批次扣 免得之後又拿到點數時一扣一加抵銷 讓新點數沿用舊的到期日
+  await syncPointLots(prisma, userId).catch(() => {});
   return { replay: false, bought: n, spent: total };
 }
 
