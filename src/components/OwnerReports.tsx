@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { kindOf, POINTS_PER_REPORT, DAILY_REPORT_POINTS_CAP, POINTS_PENDING_DAYS, MIN_REPORTS_TO_OVERTURN, type ReportQuestion } from '@/lib/report-questions';
+import EarnDot from '@/components/EarnDot';
 
 // 飼主回報：飼主依自己的經驗回答是／否。這是 Pawink 自己的資料，和 Google 評論分開顯示。
 // variant="summary"：放在店家卡，只顯示結果與「我去過，幫忙回報」按鈕
@@ -23,7 +24,7 @@ const countText = (t: Tally) =>
   `是 ${t.yes}・否 ${t.no}${t.onSite ? `（${t.onSite} 人現場回報）` : ''}${t.lastAt ? `・最近 ${monthText(t.lastAt)}` : ''}`;
 
 export default function OwnerReports({
-  variant, placeId, primaryType, name, place, here, refreshKey, onPoints, onLogin, onOpenForm, onAnswered,
+  variant, placeId, primaryType, name, place, here, refreshKey, onPoints, onLogin, onOpenForm, onAnswered, onSummary, earnDot,
 }: {
   variant: 'summary' | 'form';
   placeId: string;
@@ -36,6 +37,8 @@ export default function OwnerReports({
   onLogin: () => void;
   onOpenForm?: () => void;
   onAnswered?: () => void; // 有送出回答或反映時通知（關窗後才需要更新店家卡）
+  onSummary?: (unanswered: number) => void; // 讀到資料後回報：我還有幾題沒回答（上層畫小紅點用）
+  earnDot?: boolean; // 「幫忙回報」連結要不要加小紅點
 }) {
   const kind = kindOf(primaryType, name);
   const [data, setData] = useState<Summary | null>(null);
@@ -49,7 +52,12 @@ export default function OwnerReports({
     setNote(null); setFailed(false);
     fetch(`/api/place-reports?placeId=${encodeURIComponent(placeId)}&kind=${kind}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
-      .then(j => { if (alive) setData(j); })
+      .then(j => {
+        if (!alive) return;
+        setData(j);
+        const qs: ReportQuestion[] = Array.isArray(j?.questions) ? j.questions : [];
+        onSummary?.(qs.filter(q => j.mine?.[q.key] === undefined).length);
+      })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [placeId, kind, refreshKey]);
@@ -132,9 +140,10 @@ export default function OwnerReports({
           <button
             type="button"
             onClick={onOpenForm}
-            className="mt-2 text-[12px] font-black text-[#814819] underline underline-offset-2 hover:text-[#73533E]"
+            className="relative mt-2 pr-2 text-[12px] font-black text-[#814819] underline underline-offset-2 hover:text-[#73533E]"
           >
             我去過，幫忙回報（每題 {POINTS_PER_REPORT} 點）
+            <EarnDot show={!!earnDot} className="-top-1 -right-1.5" label="可以領 P 幣" />
           </button>
         )}
       </div>

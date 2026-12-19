@@ -19,6 +19,8 @@ const PetCompanion = dynamic(() => import('@/components/PetCompanion'), { ssr: f
 const PetShop = dynamic(() => import('@/components/PetShop'), { ssr: false });
 import ReportPrompt, { type VisitStore } from '@/components/ReportPrompt';
 import PointsPill from '@/components/PointsPill';
+import DailyRewards, { type RewardState } from '@/components/DailyRewards';
+import EarnDot from '@/components/EarnDot';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
 import { questionOf, negOf, mergeStatus, rankOf, sameStore, type CondStatus, type CondEvidence } from '@/lib/conditions';
 import type { GroundRow } from '@/lib/grounding';
@@ -274,10 +276,12 @@ export default function FullMapAIPortal() {
 
   // ---- 帳號與寵物檔案存檔 ----
   const { data: session, status: authStatus } = useSession();
+  // 今天還能賺點數的地方（簽到 每日任務 回報） 用來畫小紅點
+  const [rewards, setRewards] = useState<RewardState | null>(null);
   const refreshPoints = () =>
-    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); if (j.expiring) setExpiringCoins(j.expiring); }).catch(() => {});
+    fetch('/api/me').then(r => r.json()).then(j => { setCoins(typeof j.points === 'number' ? j.points : null); setPendingCoins(j.pending || 0); if (j.expiring) setExpiringCoins(j.expiring); setRewards(j.rewards || null); }).catch(() => {});
   useEffect(() => {
-    if (authStatus !== 'authenticated') { setCoins(null); setCelebrations([]); return; }
+    if (authStatus !== 'authenticated') { setCoins(null); setCelebrations([]); setRewards(null); return; }
     fetch('/api/celebrations').then(r => r.json()).then(j => setCelebrations(Array.isArray(j.items) ? j.items : [])).catch(() => {});
     refreshPoints();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -291,8 +295,9 @@ export default function FullMapAIPortal() {
       setHealthTasks(j.eligiblePet ? j.tasks : null);
       setRewardedFields(j.rewardedFields || []);
     }).catch(() => {});
+  // 登入就先讀（寵物卡要畫小紅點） 打開檔案時再讀一次最新的
   useEffect(() => {
-    if (!isPetModalOpen || authStatus !== 'authenticated' || !petId) { setHealthTasks(null); return; }
+    if (authStatus !== 'authenticated' || !petId) { setHealthTasks(null); setRewardedFields([]); return; }
     loadHealthTasks(petId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPetModalOpen, petId, authStatus]);
@@ -440,6 +445,23 @@ export default function FullMapAIPortal() {
     }
   };
 
+  // ---- 小紅點：可以賺 P 幣的地方 做完就消失 ----
+  // 健康任務：這個週期還能領點 而且驅蟲 疫苗 健檢已經到期 快到期或還沒填過（體重每月一次）
+  const healthEarn = (task: HealthTaskKey, p: PetProfile) => {
+    if (!healthTasks?.[task]?.canEarn) return false;
+    if (task === 'weight') return true;
+    const h = healthSchedule(p).find(x => x.key === task);
+    return !h || h.status !== 'ok';
+  };
+  // 檔案完整度：這隻毛孩能領（前 3 隻）而且這一項還沒領過
+  const profileEarn = (key: string) => healthTasks !== null && !rewardedFields.includes(key);
+  const HEALTH_KEYS: HealthTaskKey[] = ['med', 'vaccine', 'checkup', 'weight'];
+  // 回報：登入 今天回報點數還沒到上限 而且這家店我還有題目沒回答
+  const reportEarn = (placeId: string) => authStatus === 'authenticated' && !!rewards && rewards.reportPointsLeft > 0
+    && unansweredFor?.placeId === placeId && unansweredFor.n > 0;
+  const petCardDot = authStatus === 'authenticated' && !!petId
+    && (HEALTH_KEYS.some(t => healthEarn(t, petProfile)) || PROFILE_REWARD_FIELDS.some(f => profileEarn(f.key)));
+
   // 健康提醒每一項下面的打卡列：日期（或體重）＋記錄鈕 能領點時標出 +N P
   const renderTaskRow = (task: HealthTaskKey) => {
     if (authStatus !== 'authenticated' || !petId) return null;
@@ -473,10 +495,11 @@ export default function FullMapAIPortal() {
           type="button"
           disabled={taskBusy !== null}
           onClick={() => doHealthTask(task)}
-          className="flex-1 whitespace-nowrap rounded-lg bg-[#42291C] text-white text-xs font-black px-2 py-1.5 disabled:opacity-50 active:scale-95"
+          className="relative flex-1 whitespace-nowrap rounded-lg bg-[#42291C] text-white text-xs font-black px-2 py-1.5 disabled:opacity-50 active:scale-95"
         >
           {taskBusy === task ? '記錄中…' : task === 'weight' ? '回報' : '記錄完成'}
           {st?.canEarn ? ` +${st.points} P` : ''}
+          <EarnDot show={taskBusy !== task && healthEarn(task, tempProfile)} className="-top-1 -right-1" />
         </button>
       </div>
       {st && !st.canEarn && st.nextDate && (
@@ -502,6 +525,8 @@ export default function FullMapAIPortal() {
   const [displayedStores, setDisplayedStores] = useState<Store[]>([]);
   // 條件逐項查證：這次 AI 找店的條件、查證進度，以及兩種證據（飼主回報、AI 查證）
   const [wantedConds, setWantedConds] = useState<string[]>([]);
+  // AI 查證說符合 但在 Google 地點搜尋找不到、沒辦法放進列表的店數
+  const [aiOffList, setAiOffList] = useState(0);
   const [checkPending, setCheckPending] = useState(0); // 還在等幾個來源
   const allStoresRef = useRef<Store[]>([]);
   const lastCategoryRef = useRef<ServiceCategoryKey | null>(null); // 這次搜尋到的全部店家（卡片只放前幾家）
@@ -526,6 +551,8 @@ export default function FullMapAIPortal() {
   const [selectedDetailStore, setSelectedDetailStore] = useState<Store | null>(null);
   const [reportPrompt, setReportPrompt] = useState<{ store: VisitStore; stage: 'ask' | 'form'; retried?: boolean } | null>(null);
   const [reportsRefresh, setReportsRefresh] = useState(0);
+  // 打開的店家我還有幾題沒回報（回報按鈕的小紅點）
+  const [unansweredFor, setUnansweredFor] = useState<{ placeId: string; n: number } | null>(null);
   const reportPromptOpen = useRef(false);
   const reportDirty = useRef(false); // 視窗裡有送出回答，關窗後要更新店家卡
   useEffect(() => { reportPromptOpen.current = !!reportPrompt; }, [reportPrompt]);
@@ -572,7 +599,8 @@ export default function FullMapAIPortal() {
 
   const closeReportPrompt = () => {
     setReportPrompt(null);
-    if (reportDirty.current) { reportDirty.current = false; setReportsRefresh(n => n + 1); }
+    // 有回答：更新店家卡 也更新今天的任務狀態（回報一家店 回報點數上限）
+    if (reportDirty.current) { reportDirty.current = false; setReportsRefresh(n => n + 1); if (authStatus === 'authenticated') refreshPoints(); }
   };
   // 「還沒去」：不算問過，之後回來再問一次（只再問一次）
   const notYetVisited = () => {
@@ -934,6 +962,31 @@ export default function FullMapAIPortal() {
     recognition.start();
   };
 
+  // Google 地點搜尋的一筆結果 → 地圖上的店家（全部是 Google 的真實資料；評論、營業時間等點開店家時才補上）
+  const placeToStore = (place: any, fromLat: number, fromLng: number): Store => {
+    const defaultImg = petProfile.type === 'dog'
+      ? 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=600&q=80'
+      : 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=600&q=80';
+    const lat = place.geometry.location.lat;
+    const lng = place.geometry.location.lng;
+    const distanceKm = calculateDistance(fromLat, fromLng, lat, lng);
+    return {
+      id: place.place_id,
+      name: place.name || '寵物服務',
+      lat, lng,
+      rating: typeof place.rating === 'number' ? place.rating : null,
+      reviewsCount: typeof place.user_ratings_total === 'number' ? place.user_ratings_total : null,
+      address: place.formatted_address || '地址資訊未提供',
+      photoUrl: place.photoUrl || defaultImg,
+      photoAttributions: Array.isArray(place.photoAttributions) ? place.photoAttributions : [],
+      detailsToken: place.detailsToken || '',
+      primaryType: typeof place.primaryType === 'string' ? place.primaryType : null,
+      locToken: typeof place.locToken === 'string' ? place.locToken : undefined,
+      distanceKm,
+      distanceText: distanceKm < 1 ? `${Math.round(distanceKm * 1000)}m` : `${distanceKm.toFixed(1)}km`,
+    };
+  };
+
   const searchGooglePlaces = async (
     keyword: string, 
     searchType: 'gps' | 'mapCenter' = 'gps',
@@ -954,6 +1007,7 @@ export default function FullMapAIPortal() {
     lastSearchRelaxedRef.current = false;
     // 新的搜尋：先清掉上一次的條件查證（AI 找店會在搜尋完再設定這次的條件）
     setWantedConds([]);
+    setAiOffList(0);
     setCheckPending(0);
     condEvidenceRef.current = { reports: {}, maps: [], web: [] };
 
@@ -983,31 +1037,7 @@ export default function FullMapAIPortal() {
 
       const data = await res.json();
       lastSearchRelaxedRef.current = data.relaxed === true;
-      const defaultImg = petProfile.type === 'dog'
-        ? 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=600&q=80'
-        : 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=600&q=80';
-
-      // 全部由 Google 的真實資料組成；評論、營業時間等在 AI 評估或點開店家時才補上
-      const allFetchedStores: Store[] = (data.results || []).map((place: any) => {
-        const lat = place.geometry.location.lat;
-        const lng = place.geometry.location.lng;
-        const distanceKm = calculateDistance(searchLat, searchLng, lat, lng);
-        return {
-          id: place.place_id,
-          name: place.name || '寵物服務',
-          lat, lng,
-          rating: typeof place.rating === 'number' ? place.rating : null,
-          reviewsCount: typeof place.user_ratings_total === 'number' ? place.user_ratings_total : null,
-          address: place.formatted_address || '地址資訊未提供',
-          photoUrl: place.photoUrl || defaultImg,
-          photoAttributions: Array.isArray(place.photoAttributions) ? place.photoAttributions : [],
-          detailsToken: place.detailsToken || '',
-          primaryType: typeof place.primaryType === 'string' ? place.primaryType : null,
-          locToken: typeof place.locToken === 'string' ? place.locToken : undefined,
-          distanceKm,
-          distanceText: distanceKm < 1 ? `${Math.round(distanceKm * 1000)}m` : `${distanceKm.toFixed(1)}km`,
-        };
-      });
+      const allFetchedStores: Store[] = (data.results || []).map((place: any) => placeToStore(place, searchLat, searchLng));
 
       setStores(allFetchedStores);
       allStoresRef.current = allFetchedStores;
@@ -1178,11 +1208,53 @@ export default function FullMapAIPortal() {
     }
     // 有條件時：AI 查證逐家逐條件的判斷，併進卡片標示並重新排序
     if (g.features.length && gid === groundingSeq.current) {
+      const rows = [...(result?.maps?.rows || []), ...(result?.search?.rows || [])];
+      // AI 說符合、但不在地圖搜尋結果裡的店：用店名到 Google 地點搜尋找出來補進列表
+      // （兩邊是分開查的：列表是 Google 地點搜尋 AI 查證是 Gemini 自己挑店 不補的話對話說符合 列表卻算不到）
+      const added = await findOffListStores(rows, g.radiusKm, lat, lng);
+      if (gid !== groundingSeq.current) return; // 已經開始新的搜尋
+      const seen = new Set(allStoresRef.current.map(st => st.id));
+      // 兩筆 AI 結果可能查到同一家：邊加邊記 避免重複卡片
+      const fresh = added.stores.filter(st => (seen.has(st.id) ? false : (seen.add(st.id), true)));
+      if (fresh.length) allStoresRef.current = [...allStoresRef.current, ...fresh];
+      setAiOffList(added.missing);
       condEvidenceRef.current.maps = result?.maps?.rows || [];
       condEvidenceRef.current.web = result?.search?.rows || [];
       setCheckPending(n => Math.max(0, n - 1));
       applyChecks(g.features);
     }
+  };
+
+  // AI 查證提到、而且至少一個條件「符合」的店 如果列表裡沒有 就用店名查 Google 地點（最多 3 家）
+  // 地圖來源的那一行有地點 ID：只認同一個地點；網路分享只有店名：名稱要對得上
+  const findOffListStores = async (rows: GroundRow[], radiusKm: number, lat: number, lng: number): Promise<{ stores: Store[]; missing: number }> => {
+    const known = allStoresRef.current;
+    const inList = (r: GroundRow) => known.some(st => (r.placeIds.length ? r.placeIds.includes(st.id) : sameStore(r.name, st.name)));
+    const wanted: GroundRow[] = [];
+    for (const r of rows) {
+      if (!Object.values(r.conds).some(v => v === 'yes') || inList(r)) continue;
+      if (wanted.some(w => (r.placeIds.length && r.placeIds.some(id => w.placeIds.includes(id))) || sameStore(w.name, r.name))) continue;
+      wanted.push(r);
+    }
+    if (!wanted.length) return { stores: [], missing: 0 };
+    const picked = wanted.slice(0, 3);
+    const found = await Promise.all(picked.map(async r => {
+      try {
+        const q = new URLSearchParams({ keyword: r.name.slice(0, 60), lat: String(lat), lng: String(lng), radius: String(Math.round(Math.min(radiusKm, 20) * 1000)) });
+        const res = await fetch(`/api/places?${q}`);
+        if (!res.ok) return null;
+        const list: any[] = (await res.json()).results || [];
+        const hit = list.find(x => (r.placeIds.length ? r.placeIds.includes(x.place_id) : sameStore(r.name, String(x.name || ''))));
+        if (!hit) return null;
+        // Google 的範圍只是偏好不是硬限制：太遠的同名店不算（AI 被要求只列範圍內的店）
+        const st = placeToStore(hit, lat, lng);
+        return (st.distanceKm ?? 0) <= radiusKm * 1.5 ? st : null;
+      } catch {
+        return null;
+      }
+    }));
+    const stores = found.filter((x): x is Store => !!x);
+    return { stores, missing: wanted.length - stores.length };
   };
 
   // 依兩種證據算出每家店每個條件的狀態，再排序：全部符合 > 部分符合 > 未查證 > 說法不一 > 不符合
@@ -1318,9 +1390,9 @@ export default function FullMapAIPortal() {
 
       {/* 2. 頂部 Header */}
       <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start pointer-events-none">
-        <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4 shrink-0 md:w-auto">
+        <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4 shrink-0 md:shrink md:min-w-0 md:w-auto">
           
-          <div className={`${glassmorphism} px-3 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-2 md:space-x-3 pointer-events-auto self-start border border-[#E8D4BC]`}>
+          <div className={`${glassmorphism} px-2.5 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-1.5 md:space-x-3 pointer-events-auto self-start shrink-0 border border-[#E8D4BC]`}>
             <div className="w-7 h-7 md:w-9 md:h-9 relative flex items-center justify-center shrink-0">
               <svg viewBox="0 0 100 90" className="w-full h-full text-[#814819]" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M 32 18 C 18 18, 10 32, 10 50 C 10 66, 28 78, 50 86 C 72 78, 90 66, 90 50 C 90 32, 82 18, 68 18 C 56 18, 48 26, 50 36 L 50 36 C 52 26, 46 18, 32 18 Z" strokeWidth="4" />
@@ -1332,12 +1404,12 @@ export default function FullMapAIPortal() {
               </svg>
             </div>
             
-            <span className="font-black text-[#42291C] tracking-tight text-lg md:text-xl leading-none whitespace-nowrap">
+            <span className="font-black text-[#42291C] tracking-tight text-[17px] md:text-xl leading-none whitespace-nowrap">
               Pawink
             </span>
           </div>
 
-          <div className="hidden md:flex items-center space-x-2.5 overflow-x-auto hide-scrollbar pointer-events-auto w-full md:w-auto px-1 pt-1 pb-3 -mb-2">
+          <div className="hidden md:flex items-center space-x-2.5 overflow-x-auto hide-scrollbar pointer-events-auto w-full md:w-auto md:min-w-0 px-1 pt-1 pb-3 -mb-2">
             {QUICK_FILTERS.map(filter => (
               <button
                 key={filter.label}
@@ -1352,7 +1424,13 @@ export default function FullMapAIPortal() {
         </div>
 
         {/* 右側：P 幣餘額（登入後）＋寵物生命檔案卡按鈕 */}
-        <div className="flex items-center space-x-1.5 md:space-x-2 pointer-events-auto min-w-0">
+        <div className="flex items-center space-x-1 md:space-x-2 pointer-events-auto min-w-0 md:shrink-0 md:ml-2">
+          {coins !== null && rewards && (
+            <DailyRewards
+              rewards={rewards}
+              onChange={n => { if (typeof n.points === 'number') setCoins(n.points); if (typeof n.pending === 'number') setPendingCoins(n.pending); if (n.rewards) setRewards(n.rewards); }}
+            />
+          )}
           {coins !== null && (
             <PointsPill coins={coins} pending={pendingCoins} expiring={expiringCoins} onOpenShop={() => { setShopTab(undefined); setShopOpen(true); }} />
           )}
@@ -1363,7 +1441,7 @@ export default function FullMapAIPortal() {
             }}
             className={`${glassmorphism} hover:bg-[#F8ECDC] transition-all px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center space-x-1.5 md:space-x-2 border border-[#E8D4BC] shadow-sm cursor-pointer group min-w-0 whitespace-nowrap relative after:absolute after:-inset-1 after:content-[''] md:after:hidden`}
           >
-            <span className="text-lg leading-none">{petProfile.type === 'dog' ? '🐶' : '🐱'}</span>
+            <span className="hidden min-[400px]:inline text-lg leading-none" aria-hidden="true">{petProfile.type === 'dog' ? '🐶' : '🐱'}</span>
             <div className="flex flex-col text-left min-w-0 max-w-[96px] md:max-w-none">
               <span className="font-black text-xs md:text-sm text-[#42291C] group-hover:text-[#814819] leading-none mb-0.5 truncate">
                 {petProfile.name}
@@ -1373,7 +1451,8 @@ export default function FullMapAIPortal() {
               </span>
             </div>
             <Edit3 className="hidden md:block w-3.5 h-3.5 text-[#814819] ml-1 opacity-70 group-hover:opacity-100" />
-            <ChevronDown className="md:hidden w-3 h-3 text-[#814819] shrink-0" aria-hidden="true" />
+            <ChevronDown className="hidden min-[400px]:block md:hidden w-3 h-3 text-[#814819] shrink-0" aria-hidden="true" />
+            <EarnDot show={petCardDot} label="毛孩檔案裡有可以領 P 幣的項目" />
           </button>
 
           {/* 帳號：已登入顯示頭像與登出；未登入且已設定登入方式時顯示登入 */}
@@ -1472,6 +1551,8 @@ export default function FullMapAIPortal() {
           walkHome={userLocation}
           onShop={tab => { setShopTab(tab); setShopOpen(true); }}
           refreshKey={petRefresh}
+          care={rewards?.care ?? null}
+          onRewards={r => setRewards(r)}
         />
       )}
       {/* 毛孩商店：從左邊工具列的「商店」打開 */}
@@ -1494,8 +1575,9 @@ export default function FullMapAIPortal() {
               </p>
               <p className="text-[11px] font-bold text-[#73533E]">送你 {c.points} P＋{c.kind === 'birthday' ? '生日派對帽' : '紀念日金領巾'}</p>
             </div>
-            <button type="button" disabled={celebrateBusy} onClick={() => claimCelebration(c.petId, c.kind)} className="shrink-0 rounded-xl bg-[#F6B55F] text-[#42291C] text-sm font-black px-3.5 py-2 disabled:opacity-50 active:scale-95">
+            <button type="button" disabled={celebrateBusy} onClick={() => claimCelebration(c.petId, c.kind)} className="relative shrink-0 rounded-xl bg-[#F6B55F] text-[#42291C] text-sm font-black px-3.5 py-2 disabled:opacity-50 active:scale-95">
               {celebrateBusy ? '領取中…' : '領取'}
+              <EarnDot show={!celebrateBusy} className="-top-1 -right-1" />
             </button>
           </div>
         </div>
@@ -1672,7 +1754,7 @@ export default function FullMapAIPortal() {
         {/* 條件查證摘要：共幾家、幾家已查證符合 */}
         {wantedConds.length > 0 && (
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
-            <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）・Pawink 查證排序</span>
+            <span className="truncate" title="Pawink 依 AI 查證與飼主回報整理排序，不是 Google 的排序或店家屬性">共 {displayedStores.length} 家，其中 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家已查證符合你的條件（{wantedConds.join('＋')}）{aiOffList > 0 ? `・AI 另提到 ${aiOffList} 家 在 Google 地圖上對不到` : ''}・Pawink 查證排序</span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
         )}
@@ -1953,6 +2035,8 @@ export default function FullMapAIPortal() {
                 refreshKey={reportsRefresh}
                 onLogin={() => signIn('google')}
                 onOpenForm={() => openReportForm(selectedDetailStore)}
+                onSummary={n => setUnansweredFor({ placeId: selectedDetailStore.id, n })}
+                earnDot={reportEarn(selectedDetailStore.id)}
               />
 
               {selectedDetailStore.details && selectedDetailStore.details.reviews.length > 0 && (
@@ -2045,6 +2129,7 @@ export default function FullMapAIPortal() {
                 <Edit3 className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                 回報
                 <span aria-hidden="true" className="absolute -top-2 -right-1 bg-[#F6B55F] text-[#42291C] text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">＋{POINTS_PER_REPORT}P</span>
+                <EarnDot show={reportEarn(selectedDetailStore.id)} className="-top-2.5 -left-1 right-auto" />
               </button>
 
               <button 
@@ -2233,8 +2318,9 @@ export default function FullMapAIPortal() {
                           const done = !!tempProfile[f.key];
                           const got = rewardedFields.includes(f.key);
                           return (
-                            <span key={f.key} className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${done ? 'bg-[#EBF4EE] text-[#3B6E57]' : 'bg-[#F8ECDC] text-[#73533E]'}`}>
+                            <span key={f.key} className={`relative text-[11px] font-bold rounded-full px-2 py-0.5 ${done ? 'bg-[#EBF4EE] text-[#3B6E57]' : 'bg-[#F8ECDC] text-[#73533E]'}`}>
                               {done ? '✓ ' : ''}{f.label}{loggedIn && !got ? ` +${PROFILE_FIELD_POINTS}` : ''}
+                              <EarnDot show={loggedIn && !done && profileEarn(f.key)} className="-top-1 -right-1" />
                             </span>
                           );
                         })}
@@ -2401,9 +2487,15 @@ export default function FullMapAIPortal() {
               </button>
               <button
                 onClick={handleSavePetProfile}
-                className="flex-1 bg-[#F6B55F] hover:bg-[#FFC575] text-[#42291C] font-black text-sm py-3.5 rounded-2xl shadow-clay-gold active:translate-y-[2px] active:shadow-clay-pressed transition-transform active:scale-95"
+                className="relative flex-1 bg-[#F6B55F] hover:bg-[#FFC575] text-[#42291C] font-black text-sm py-3.5 rounded-2xl shadow-clay-gold active:translate-y-[2px] active:shadow-clay-pressed transition-transform active:scale-95"
               >
                 儲存檔案並更新 AI 排程
+                {/* 補好的欄位還沒領點：按儲存就能領 */}
+                <EarnDot
+                  show={authStatus === 'authenticated' && PROFILE_REWARD_FIELDS.some(f => !!tempProfile[f.key] && profileEarn(f.key))}
+                  className="-top-1 -right-1"
+                  label="儲存後可以領檔案完整度的 P 幣"
+                />
               </button>
             </div>
 

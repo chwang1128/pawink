@@ -9,6 +9,7 @@ import {
   levelOf, xpForLevel, type Effect, type Slot, SLOTS,
 } from '@/lib/vpet/catalog';
 import { applyEffect, currentStats, dayKeyTW, gainXp, moodText, prevDayKey, weekKeyTW } from '@/lib/vpet/engine';
+import { DAILY_REPORT_POINTS_CAP } from '@/lib/report-questions';
 
 const MIN = 60_000;
 export class VpetError extends Error {
@@ -46,20 +47,42 @@ async function checkinStreak(userId: string) {
 const minutesLeft = (last: Date | null, cooldownMin: number, now: number) =>
   last ? Math.max(0, Math.ceil((last.getTime() + cooldownMin * MIN - now) / MIN)) : 0;
 
-export async function snapshot(userId: string) {
+// 今天還能從哪裡賺點數：簽到 每日照顧任務 回報店家（給前端畫小紅點）
+export async function rewardStatus(userId: string) {
   const now = new Date();
   const today = dayKeyTW(now);
-  const [vpets, inv, pts, streak, weekly, careClaimed, todayEvents, reportedToday] = await Promise.all([
-    prisma.virtualPet.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, include: { pet: { select: { name: true, breed: true } }, equipped: true } }),
-    prisma.inventory.findMany({ where: { userId, qty: { gt: 0 } }, select: { sku: true, qty: true } }),
-    pointsSummary(prisma, userId),
+  const [streak, weekly, careClaimed, todayEvents, reportedToday, reportEarned] = await Promise.all([
     checkinStreak(userId),
     prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: 'weekly_login', refId: weekKeyTW(now) } } }),
     prisma.pointLedger.findUnique({ where: { userId_reason_refId: { userId, reason: 'daily_care', refId: today } } }),
-    prisma.petCareEvent.findMany({ where: { userId, dayKey: today }, select: { vpetId: true, type: true, sku: true } }),
+    prisma.petCareEvent.findMany({ where: { userId, dayKey: today }, select: { type: true, sku: true } }),
     prisma.placeReport.count({ where: { userId, createdAt: { gte: todayStartTW() } } }),
+    prisma.pointLedger.aggregate({ where: { userId, reason: 'report', status: { in: ['pending', 'granted'] }, createdAt: { gte: todayStartTW() } }, _sum: { amount: true } }),
   ]);
   const did = (type: string) => todayEvents.some(e => e.type === type);
+  return {
+    checkedInToday: streak.checkedInToday,
+    streak: streak.streak,
+    // 下一次簽到是連續第幾天（1–7 循環）可得的點數
+    nextCheckin: CHECKIN_POINTS + (STREAK_BONUS[(streak.streak % 7) + 1] ?? 0),
+    weeklyClaimed: !!weekly,
+    // 餵食：免費飼料 或 用了食物類（罐罐 零食）；洗澡球之類的不算
+    care: { feed: did('feed') || todayEvents.some(e => e.type === 'use' && ['food', 'treat'].includes(ITEM_BY_SKU[e.sku ?? '']?.category ?? '')), pet: did('pet'), play: did('play'), report: reportedToday > 0, claimed: !!careClaimed },
+    // 今天回報店家還能拿幾點（每天上限）
+    reportPointsLeft: Math.max(0, DAILY_REPORT_POINTS_CAP - (reportEarned._sum.amount ?? 0)),
+  };
+}
+
+export async function snapshot(userId: string) {
+  const now = new Date();
+  const today = dayKeyTW(now);
+  const [vpets, inv, pts, rewards, todayEvents] = await Promise.all([
+    prisma.virtualPet.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, include: { pet: { select: { name: true, breed: true } }, equipped: true } }),
+    prisma.inventory.findMany({ where: { userId, qty: { gt: 0 } }, select: { sku: true, qty: true } }),
+    pointsSummary(prisma, userId),
+    rewardStatus(userId),
+    prisma.petCareEvent.findMany({ where: { userId, dayKey: today, type: 'feed' }, select: { vpetId: true, type: true } }),
+  ]);
   return {
     points: pts.points,
     pending: pts.pending,
@@ -92,14 +115,7 @@ export async function snapshot(userId: string) {
         equipped: Object.fromEntries(v.equipped.map(e => [e.slot, e.sku])),
       };
     }),
-    rewards: {
-      checkedInToday: streak.checkedInToday,
-      streak: streak.streak,
-      // 下一次簽到是連續第幾天（1–7 循環）可得的點數
-      nextCheckin: CHECKIN_POINTS + (STREAK_BONUS[(streak.streak % 7) + 1] ?? 0),
-      weeklyClaimed: !!weekly,
-      care: { feed: did('feed') || did('use'), pet: did('pet'), play: did('play'), report: reportedToday > 0, claimed: !!careClaimed },
-    },
+    rewards,
   };
 }
 
@@ -250,8 +266,7 @@ export async function claim(userId: string, kind: 'checkin' | 'daily_care') {
     const weekly = await grant(userId, 'weekly_login', weekKeyTW(), WEEKLY_LOGIN_POINTS);
     return { got: got + weekly, day, weekly: weekly > 0 };
   }
-  const snap = await snapshot(userId);
-  const c = snap.rewards.care;
+  const c = (await rewardStatus(userId)).care;
   if (c.claimed) throw new VpetError('今天的任務獎勵已經領過了');
   if (!(c.feed && c.pet && c.play && c.report)) throw new VpetError('還有任務沒完成');
   const got = await grant(userId, 'daily_care', today, DAILY_CARE_POINTS);

@@ -110,7 +110,7 @@ export default function PointsPill({ coins, pending, expiring, onOpenShop, class
           title="查看 P 幣明細"
           className={`relative flex items-center gap-1 md:gap-1.5 h-9 md:h-10 px-2 md:px-3.5 rounded-full bg-[#FFFDF8] ring-2 shadow-clay-soft hover:bg-[#F8ECDC] transition-all duration-300 after:absolute after:-inset-1 after:content-[''] md:after:hidden ${pulse ? 'scale-110 ring-2 ring-[#D4AF37] bg-[#FFF4DC]' : 'ring-[#E8D4BC]'}`}
         >
-          <img src="/pet/shop/coin.webp" alt="" className="w-4 h-4 md:w-5 md:h-5 object-contain" draggable={false} />
+          <img src="/pet/shop/coin.webp" alt="" className="hidden min-[400px]:block w-4 h-4 md:w-5 md:h-5 object-contain" draggable={false} />
           <span className="font-black text-[13px] md:text-[15px] text-[#814819] tabular-nums whitespace-nowrap">P {fmt(coins)}</span>
           {pending > 0 && <span className="hidden md:inline text-[11px] font-bold text-[#73533E] whitespace-nowrap">＋{fmt(pending)} 確認中</span>}
           {exp && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#E0574A] ring-2 ring-[#FFFDF8]" aria-hidden="true" />}
