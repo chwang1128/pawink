@@ -17,7 +17,7 @@ function RichLine({ line }: { line: string }) {
 
 function GroundedText({ text }: { text: string }) {
   return (
-    <div className="text-[13px] leading-relaxed text-[#38312D] whitespace-pre-line">
+    <div className="text-[13px] leading-relaxed text-[#42291C] whitespace-pre-line">
       {text.split('\n').map((l, i) => (
         <div key={i}>
           <RichLine line={l} />
@@ -48,8 +48,8 @@ function SearchSuggestions({ html }: { html: string }) {
 
 export function GroundingLoading() {
   return (
-    <div className="text-xs font-bold text-[#A67C52] flex items-center gap-2">
-      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#B88746] border-t-transparent animate-spin" />
+    <div className="text-xs font-bold text-[#73533E] flex items-center gap-2">
+      <span className="inline-block w-3 h-3 rounded-full border-2 border-[#814819] border-t-transparent animate-spin" />
       正在查 Google 地圖評論與網路上的飼主分享…
     </div>
   );

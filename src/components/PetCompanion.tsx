@@ -287,7 +287,7 @@ export default function PetCompanion({
     const xp = petOnServer();
     await act(roll ? 'belly' : 'petted', roll ? 1800 : 1200);
     const gained = await xp;
-    if (gained && mounted.current) burst(xRef.current, H - PET_H - 6, `❤ +${gained}`, 1, 'text-[#B88746] text-[11px] font-black');
+    if (gained && mounted.current) burst(xRef.current, H - PET_H - 6, `❤ +${gained}`, 1, 'text-[#814819] text-[11px] font-black');
   };
 
   // ---- 放下東西 ----
@@ -321,7 +321,7 @@ export default function PetCompanion({
         setDrops(d => d.filter(q => q.id !== id));
         await act('shake', 1100, true); // 洗完甩乾
         if (!loggedIn) guestApply({ cleanliness: 100 });
-        if (res.gainedXp) burst(xRef.current, H - PET_H - 6, `❤ +${res.gainedXp}`, 1, 'text-[#B88746] text-[11px] font-black');
+        if (res.gainedXp) burst(xRef.current, H - PET_H - 6, `❤ +${res.gainedXp}`, 1, 'text-[#814819] text-[11px] font-black');
         return;
       }
 
@@ -346,7 +346,7 @@ export default function PetCompanion({
         for (let i = 0; i < 3; i++) { setPose('play'); setHop(h => h + 1); await wait(450); setPose(i === 1 ? 'bark' : 'petted'); await wait(260); }
         if (!loggedIn) guestApply({ mood: 25 });
       }
-      if (res.gainedXp) burst(xRef.current, H - PET_H - 6, `❤ +${res.gainedXp}`, 1, 'text-[#B88746] text-[11px] font-black');
+      if (res.gainedXp) burst(xRef.current, H - PET_H - 6, `❤ +${res.gainedXp}`, 1, 'text-[#814819] text-[11px] font-black');
       await wait(500);
     } finally {
       busyRef.current = false;
@@ -520,7 +520,7 @@ export default function PetCompanion({
         style={{ bottom, left }}
       >
         {out !== 'home'
-          ? <span className="flex flex-col items-center justify-center h-full text-[10px] font-black text-[#B88746]"><img src={SPRITE.walk} alt="" className="w-10 h-8 object-contain" draggable={false} />散步中</span>
+          ? <span className="flex flex-col items-center justify-center h-full text-[10px] font-black text-[#814819]"><img src={SPRITE.walk} alt="" className="w-10 h-8 object-contain" draggable={false} />散步中</span>
           : <img src={asleep ? SPRITE.sleep : hungry ? SPRITE.hungry : SPRITE.sit} alt="" className="w-full h-full object-contain p-1" draggable={false} />}
         {(hungry || dirty || lonely) && <span className="absolute top-1 right-1 w-3 h-3 rounded-full bg-[#E46B6B] ring-2 ring-white" aria-hidden="true" />}
       </button>
@@ -544,18 +544,18 @@ export default function PetCompanion({
       onPointerDown={e => { startDrag(e, it); }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenCat(null); doDrop(it, xRef.current + PET_H * 0.9); } }}
       aria-label={`${it.label}${it.disabled ? `（${it.disabled}）` : ''}`}
-      className="shrink-0 flex flex-col items-center rounded-xl px-0.5 py-0.5 touch-none cursor-grab active:cursor-grabbing hover:bg-[#F7F2EA]"
+      className="shrink-0 flex flex-col items-center rounded-xl px-0.5 py-0.5 touch-none cursor-grab active:cursor-grabbing hover:bg-[#F8ECDC]"
       style={{ width: 44 }}
     >
       <img src={it.img} alt="" draggable={false} className={`w-7 h-7 object-contain pointer-events-none ${it.disabled ? 'opacity-40' : ''}`} />
-      <span className={`text-[9px] font-bold text-[#6E5A4D] leading-tight whitespace-nowrap ${it.disabled ? 'opacity-50' : ''}`}>{it.label}</span>
+      <span className={`text-[9px] font-bold text-[#73533E] leading-tight whitespace-nowrap ${it.disabled ? 'opacity-50' : ''}`}>{it.label}</span>
     </button>
   );
   const ring = (r: { v: number; c: string }, radius: number, low: boolean) => {
     const C = 2 * Math.PI * radius;
     return (
       <g key={radius}>
-        <circle cx="22" cy="22" r={radius} fill="none" stroke="#E8DFD8" strokeWidth="3" />
+        <circle cx="22" cy="22" r={radius} fill="none" stroke="#E8D4BC" strokeWidth="3" />
         <circle cx="22" cy="22" r={radius} fill="none" stroke={low ? '#C0705A' : r.c} strokeWidth="3" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - r.v / 100)} style={{ transition: 'stroke-dashoffset .5s' }} />
       </g>
     );
@@ -563,8 +563,8 @@ export default function PetCompanion({
   const toolBtn = 'flex flex-col items-center rounded-xl px-0.5 py-0.5 touch-none cursor-pointer';
 
   const column = (
-    <div className="pointer-events-auto flex flex-col items-center gap-0.5 px-1 py-1 rounded-2xl bg-[#FFFDF9]/90 backdrop-blur ring-1 ring-[#E8DFD8] shadow-sm" role="toolbar" aria-orientation="vertical" aria-label="照顧毛孩：點分類展開，或直接拖到牠旁邊">
-        <button type="button" onClick={() => toggleMin(true)} aria-label="縮小毛孩" className="text-[#A67C52] text-xs leading-none py-1 w-full">—</button>
+    <div className="pointer-events-auto flex flex-col items-center gap-0.5 px-1 py-1 rounded-[22px] bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-card" role="toolbar" aria-orientation="vertical" aria-label="照顧毛孩：點分類展開，或直接拖到牠旁邊">
+        <button type="button" onClick={() => toggleMin(true)} aria-label="縮小毛孩" className="text-[#73533E] text-xs leading-none py-1 w-full">—</button>
         {cats.map(cat => {
           const vals = cat.rings.map(r => Math.round(Math.max(0, Math.min(100, r.v))));
           const lows = vals.map(v => !memorial && v < 30);
@@ -581,7 +581,7 @@ export default function PetCompanion({
                 aria-expanded={open}
                 aria-label={`${cat.label}，${status}${low ? '，偏低' : ''}`}
                 title={status}
-                className={`${toolBtn} ${open ? 'bg-[#F7F2EA]' : 'hover:bg-[#F7F2EA]'}`}
+                className={`${toolBtn} ${open ? 'bg-[#F8ECDC]' : 'hover:bg-[#F8ECDC]'}`}
                 style={{ width: 48 }}
               >
                 <span className={`relative w-10 h-10 flex items-center justify-center ${low ? 'animate-pulse' : ''}`}>
@@ -593,14 +593,14 @@ export default function PetCompanion({
                   <img src={first?.img ?? PROP.bowl} alt="" draggable={false} className={`${cat.rings.length > 1 ? 'w-6 h-6' : 'w-7 h-7'} object-contain pointer-events-none`} />
                   {low && <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#C0705A] text-white text-[9px] font-black leading-[14px] text-center" aria-hidden="true">!</span>}
                 </span>
-                <span className={`text-[9px] font-bold leading-tight ${low ? 'text-[#C0705A]' : 'text-[#6E5A4D]'}`}>{cat.label}</span>
+                <span className={`text-[9px] font-bold leading-tight ${low ? 'text-[#C0705A]' : 'text-[#73533E]'}`}>{cat.label}</span>
               </button>
               {open && (
-                <div className="absolute left-full top-0 ml-1.5 flex gap-0.5 p-1 rounded-2xl bg-[#FFFDF9]/95 backdrop-blur ring-1 ring-[#E8DFD8] shadow-md animate-[petdrop_.2s_ease-out] z-10">
+                <div className="absolute left-full top-0 ml-1.5 flex gap-0.5 p-1 rounded-2xl bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-card animate-[petdrop_.2s_ease-out] z-10">
                   {cat.items.map(itemBtn)}
-                  <button type="button" onClick={() => { setOpenCat(null); onShop(); }} className="shrink-0 flex flex-col items-center justify-center rounded-xl px-0.5 hover:bg-[#F7F2EA]" style={{ width: 44 }}>
+                  <button type="button" onClick={() => { setOpenCat(null); onShop(); }} className="shrink-0 flex flex-col items-center justify-center rounded-xl px-0.5 hover:bg-[#F8ECDC]" style={{ width: 44 }}>
                     <img src={SHOP_ICON} alt="" draggable={false} className="w-7 h-7 object-contain" />
-                    <span className="text-[9px] font-bold text-[#B88746] leading-tight">買更多</span>
+                    <span className="text-[9px] font-bold text-[#814819] leading-tight">買更多</span>
                   </button>
                 </div>
               )}
@@ -608,21 +608,21 @@ export default function PetCompanion({
           );
         })}
         <div className="relative">
-          <button type="button" onClick={() => setOpenCat(o => (o === 'wear' ? null : 'wear'))} aria-expanded={openCat === 'wear'} aria-label="服裝：幫牠穿上買來的衣服配件" className={`${toolBtn} ${openCat === 'wear' ? 'bg-[#F7F2EA]' : 'hover:bg-[#F7F2EA]'}`} style={{ width: 48 }}>
+          <button type="button" onClick={() => setOpenCat(o => (o === 'wear' ? null : 'wear'))} aria-expanded={openCat === 'wear'} aria-label="服裝：幫牠穿上買來的衣服配件" className={`${toolBtn} ${openCat === 'wear' ? 'bg-[#F8ECDC]' : 'hover:bg-[#F8ECDC]'}`} style={{ width: 48 }}>
             <span className="w-10 h-10 flex items-center justify-center"><img src={WEAR_ICON} alt="" draggable={false} className="w-8 h-8 object-contain" /></span>
-            <span className="text-[9px] font-bold leading-tight text-[#6E5A4D]">服裝</span>
+            <span className="text-[9px] font-bold leading-tight text-[#73533E]">服裝</span>
           </button>
           {openCat === 'wear' && (
-            <div className="absolute left-full top-0 ml-1.5 flex gap-0.5 p-1 rounded-2xl bg-[#FFFDF9]/95 backdrop-blur ring-1 ring-[#E8DFD8] shadow-md animate-[petdrop_.2s_ease-out] z-10">
+            <div className="absolute left-full top-0 ml-1.5 flex gap-0.5 p-1 rounded-2xl bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-card animate-[petdrop_.2s_ease-out] z-10">
               {wardrobe.map(w => (
-                <button key={w.sku} type="button" aria-pressed={w.on} disabled={wearBusy} onClick={() => toggleWear(w.sku, w.slot, w.on)} aria-label={`${w.on ? '脫下' : '穿上'}${w.name}`} className={`shrink-0 flex flex-col items-center rounded-xl px-0.5 py-0.5 ${w.on ? 'bg-[#FFF4E5] ring-1 ring-[#B88746]' : 'hover:bg-[#F7F2EA]'}`} style={{ width: 44 }}>
+                <button key={w.sku} type="button" aria-pressed={w.on} disabled={wearBusy} onClick={() => toggleWear(w.sku, w.slot, w.on)} aria-label={`${w.on ? '脫下' : '穿上'}${w.name}`} className={`shrink-0 flex flex-col items-center rounded-xl px-0.5 py-0.5 ${w.on ? 'bg-[#FFF4E5] ring-1 ring-[#814819]' : 'hover:bg-[#F8ECDC]'}`} style={{ width: 44 }}>
                   <img src={`/pet/shop/${w.sku}.webp`} alt="" draggable={false} className="w-7 h-7 object-contain" />
-                  <span className={`text-[9px] font-bold leading-tight whitespace-nowrap ${w.on ? 'text-[#B88746]' : 'text-[#6E5A4D]'}`}>{w.on ? '脫下' : w.short}</span>
+                  <span className={`text-[9px] font-bold leading-tight whitespace-nowrap ${w.on ? 'text-[#814819]' : 'text-[#73533E]'}`}>{w.on ? '脫下' : w.short}</span>
                 </button>
               ))}
-              <button type="button" onClick={() => { setOpenCat(null); onShop('wear'); }} className="shrink-0 flex flex-col items-center justify-center rounded-xl px-0.5 hover:bg-[#F7F2EA]" style={{ width: 44 }}>
+              <button type="button" onClick={() => { setOpenCat(null); onShop('wear'); }} className="shrink-0 flex flex-col items-center justify-center rounded-xl px-0.5 hover:bg-[#F8ECDC]" style={{ width: 44 }}>
                 <img src={SHOP_ICON} alt="" draggable={false} className="w-7 h-7 object-contain" />
-                <span className="text-[9px] font-bold text-[#B88746] leading-tight">{wardrobe.length ? '買更多' : '去商店'}</span>
+                <span className="text-[9px] font-bold text-[#814819] leading-tight">{wardrobe.length ? '買更多' : '去商店'}</span>
               </button>
             </div>
           )}
@@ -630,7 +630,7 @@ export default function PetCompanion({
         {out !== 'home' && (
           <button type="button" disabled={out !== 'out'} onClick={callBack} aria-label={out === 'returning' ? `${name} 跑回來了` : `喚回 ${name}`} className={`${toolBtn} mt-0.5 bg-[#FFF4E5] ring-1 ring-[#F0D9B5] hover:bg-[#FBE9CF] disabled:opacity-60 animate-[petdrop_.25s_ease-out]`} style={{ width: 48 }}>
             <span className="w-10 h-10 flex items-center justify-center"><img src={SPRITE.run} alt="" draggable={false} className={`w-9 h-9 object-contain ${out === 'out' ? 'animate-[petwalk_.32s_ease-in-out_infinite]' : ''}`} style={{ transform: 'scaleX(-1)' }} /></span>
-            <span className="text-[9px] font-black leading-tight text-[#B88746]">{out === 'returning' ? '回來中' : '喚回'}</span>
+            <span className="text-[9px] font-black leading-tight text-[#814819]">{out === 'returning' ? '回來中' : '喚回'}</span>
           </button>
         )}
       </div>
@@ -695,15 +695,15 @@ export default function PetCompanion({
                   )}
                   {pet?.sparkle && <span className="absolute -top-1 right-2 text-base animate-pulse" aria-hidden="true">✨</span>}
                   {asleep && [0, 1, 2].map(i => (
-                    <span key={i} className="absolute font-black text-[#8C7A6B] animate-[petzzz_2.4s_ease-out_infinite]" style={{ right: `${22 - i * 6}%`, top: '14%', fontSize: 11 + i * 3, animationDelay: `${i * 0.8}s` }} aria-hidden="true">Z</span>
+                    <span key={i} className="absolute font-black text-[#73533E] animate-[petzzz_2.4s_ease-out_infinite]" style={{ right: `${22 - i * 6}%`, top: '14%', fontSize: 11 + i * 3, animationDelay: `${i * 0.8}s` }} aria-hidden="true">Z</span>
                   ))}
                 </div>
               </div>
             </button>
           )}
           {out === 'home' && showStats > 0 && (
-            <div className="absolute -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#FFFDF9]/95 ring-1 ring-[#E8DFD8] shadow text-[10px] font-bold text-[#6E5A4D] whitespace-nowrap animate-[petdrop_.2s_ease-out] pointer-events-none" style={{ left: Math.min(Math.max(x, 70), W - 70), bottom: PET_H + 4 }} aria-hidden="true">
-              <b className="text-[#38312D]">{name}</b>　飽 {Math.round(stats.fullness)}・潔 {Math.round(stats.cleanliness)}・心 {Math.round(stats.mood)}
+            <div className="absolute -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#FFFDF8]/95 ring-1 ring-[#E8D4BC] shadow text-[10px] font-bold text-[#73533E] whitespace-nowrap animate-[petdrop_.2s_ease-out] pointer-events-none" style={{ left: Math.min(Math.max(x, 70), W - 70), bottom: PET_H + 4 }} aria-hidden="true">
+              <b className="text-[#42291C]">{name}</b>　飽 {Math.round(stats.fullness)}・潔 {Math.round(stats.cleanliness)}・心 {Math.round(stats.mood)}
             </div>
           )}
           {particles.map(p => (
@@ -713,11 +713,11 @@ export default function PetCompanion({
 
         {/* 給飼主的提示（不是牠在講話） */}
         {notice && (
-          <div role="status" aria-live="polite" className="pointer-events-none mt-1 mx-1 px-2.5 py-1 rounded-xl bg-[#38312D]/85 text-white text-[11px] font-bold animate-[petdrop_.25s_ease-out]">{notice}</div>
+          <div role="status" aria-live="polite" className="pointer-events-none mt-1 mx-1 px-2.5 py-1 rounded-xl bg-[#42291C]/85 text-white text-[11px] font-bold animate-[petdrop_.25s_ease-out]">{notice}</div>
         )}
 
         {!loggedIn && (
-          <button type="button" onClick={onLogin} className="pointer-events-auto mt-1 text-[10px] font-bold text-[#B88746] underline px-2">登入後照顧紀錄會保存，還能賺點數</button>
+          <button type="button" onClick={onLogin} className="pointer-events-auto mt-1 text-[10px] font-bold text-[#814819] underline px-2">登入後照顧紀錄會保存，還能賺點數</button>
         )}
 
 
@@ -780,15 +780,15 @@ export default function PetCompanion({
                   )}
                   {pet?.sparkle && <span className="absolute -top-1 right-2 text-base animate-pulse" aria-hidden="true">✨</span>}
                   {asleep && [0, 1, 2].map(i => (
-                    <span key={i} className="absolute font-black text-[#8C7A6B] animate-[petzzz_2.4s_ease-out_infinite]" style={{ right: `${22 - i * 6}%`, top: '14%', fontSize: 11 + i * 3, animationDelay: `${i * 0.8}s` }} aria-hidden="true">Z</span>
+                    <span key={i} className="absolute font-black text-[#73533E] animate-[petzzz_2.4s_ease-out_infinite]" style={{ right: `${22 - i * 6}%`, top: '14%', fontSize: 11 + i * 3, animationDelay: `${i * 0.8}s` }} aria-hidden="true">Z</span>
                   ))}
                 </div>
               </div>
             </button>
           )}
           {out === 'home' && showStats > 0 && (
-            <div className="absolute -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#FFFDF9]/95 ring-1 ring-[#E8DFD8] shadow text-[10px] font-bold text-[#6E5A4D] whitespace-nowrap animate-[petdrop_.2s_ease-out] pointer-events-none" style={{ left: Math.min(Math.max(x, 70), W - 70), bottom: PET_H + 4 }} aria-hidden="true">
-              <b className="text-[#38312D]">{name}</b>　飽 {Math.round(stats.fullness)}・潔 {Math.round(stats.cleanliness)}・心 {Math.round(stats.mood)}
+            <div className="absolute -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#FFFDF8]/95 ring-1 ring-[#E8D4BC] shadow text-[10px] font-bold text-[#73533E] whitespace-nowrap animate-[petdrop_.2s_ease-out] pointer-events-none" style={{ left: Math.min(Math.max(x, 70), W - 70), bottom: PET_H + 4 }} aria-hidden="true">
+              <b className="text-[#42291C]">{name}</b>　飽 {Math.round(stats.fullness)}・潔 {Math.round(stats.cleanliness)}・心 {Math.round(stats.mood)}
             </div>
           )}
           {particles.map(p => (
@@ -798,11 +798,11 @@ export default function PetCompanion({
 
         {/* 給飼主的提示（不是牠在講話） */}
         {notice && (
-          <div role="status" aria-live="polite" className="pointer-events-none mt-1 mx-1 px-2.5 py-1 rounded-xl bg-[#38312D]/85 text-white text-[11px] font-bold animate-[petdrop_.25s_ease-out]">{notice}</div>
+          <div role="status" aria-live="polite" className="pointer-events-none mt-1 mx-1 px-2.5 py-1 rounded-xl bg-[#42291C]/85 text-white text-[11px] font-bold animate-[petdrop_.25s_ease-out]">{notice}</div>
         )}
 
         {!loggedIn && (
-          <button type="button" onClick={onLogin} className="pointer-events-auto mt-1 text-[10px] font-bold text-[#B88746] underline px-2">登入後照顧紀錄會保存，還能賺點數</button>
+          <button type="button" onClick={onLogin} className="pointer-events-auto mt-1 text-[10px] font-bold text-[#814819] underline px-2">登入後照顧紀錄會保存，還能賺點數</button>
         )}
 
 

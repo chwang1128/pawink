@@ -22,7 +22,7 @@ const uuid = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in cry
   ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); });
 
-const C = { bg: '#FFFDF9', sand: '#F7F2EA', line: '#E8DFD8', gold: '#B88746', green: '#4D8B6F', ink: '#38312D', sub: '#6E5A4D' };
+const C = { bg: '#FFFDF8', sand: '#F8ECDC', line: '#E8D4BC', gold: '#814819', green: '#4D8B6F', ink: '#42291C', sub: '#73533E' };
 
 export default function PetShop({ open, onClose, onLogin, onBought, initialTab }: {
   open: boolean;
@@ -98,12 +98,12 @@ export default function PetShop({ open, onClose, onLogin, onBought, initialTab }
 
   return (
     <div className="fixed inset-0 z-[120] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label="毛孩商店">
-      <button type="button" aria-label="關閉商店" onClick={onClose} className="absolute inset-0 bg-[#38312D]/35 backdrop-blur-[2px] animate-[shopfade_.18s_ease-out]" />
+      <button type="button" aria-label="關閉商店" onClick={onClose} className="absolute inset-0 bg-[#42291C]/35 backdrop-blur-[2px] animate-[shopfade_.18s_ease-out]" />
       <div
         className="relative w-full md:w-[720px] h-[92vh] md:h-auto md:max-h-[84vh] flex flex-col rounded-t-[24px] md:rounded-[28px] shadow-[0_16px_48px_rgba(56,49,45,.16)] overflow-hidden animate-[shopsheet_.22s_ease-out] md:animate-[shoppop_.18s_ease-out]"
         style={{ background: C.bg, color: C.ink }}
       >
-        <div className="md:hidden mx-auto mt-2 w-10 h-1.5 rounded-full bg-[#E8DFD8]" aria-hidden="true" />
+        <div className="md:hidden mx-auto mt-2 w-10 h-1.5 rounded-full bg-[#E8D4BC]" aria-hidden="true" />
 
         {/* 頂部：招牌、店名、點數 */}
         <div className="shrink-0 px-4 md:px-6 pt-3 md:pt-5 pb-3 flex items-center gap-3 border-b" style={{ borderColor: C.line }}>
@@ -120,7 +120,7 @@ export default function PetShop({ open, onClose, onLogin, onBought, initialTab }
               <button type="button" onClick={onLogin} className="mt-1 text-sm font-black underline" style={{ color: C.gold }}>登入後才能用點數購買</button>
             )}
           </div>
-          <button ref={closeBtn} type="button" onClick={onClose} aria-label="關閉" className="w-9 h-9 rounded-full flex items-center justify-center text-xl leading-none hover:bg-[#F7F2EA]" style={{ color: C.sub }}>×</button>
+          <button ref={closeBtn} type="button" onClick={onClose} aria-label="關閉" className="w-9 h-9 rounded-full flex items-center justify-center text-xl leading-none hover:bg-[#F8ECDC]" style={{ color: C.sub }}>×</button>
         </div>
 
         {/* 分頁 */}
@@ -198,7 +198,7 @@ export default function PetShop({ open, onClose, onLogin, onBought, initialTab }
 
         {/* 購買確認 */}
         {pick && (
-          <div className="absolute inset-0 z-10 flex items-end md:items-center justify-center bg-[#38312D]/25">
+          <div className="absolute inset-0 z-10 flex items-end md:items-center justify-center bg-[#42291C]/25">
             <div className="w-full md:w-[360px] rounded-t-[24px] md:rounded-[24px] p-5 shadow-xl animate-[shopsheet_.2s_ease-out]" style={{ background: C.bg }}>
               <div className="flex items-center gap-3">
                 <span className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: C.sand }}>

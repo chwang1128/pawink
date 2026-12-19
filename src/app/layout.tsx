@@ -26,7 +26,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="zh-TW">
-      <body className="bg-slate-100 text-slate-800 font-sans antialiased">
+      <head>
+        {/* 黏土風字體：英數 Nunito 中文 Noto Sans TC（display=swap 字體還沒載好先用系統字） */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" />
+      </head>
+      <body className="bg-[#FFF5E6] text-[#42291C] font-sans antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

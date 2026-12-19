@@ -13,7 +13,7 @@ interface Summary { questions: ReportQuestion[]; tally: Record<string, Tally>; m
 const VERDICT: Record<Tally['verdict'], { text: string; cls: string } | null> = {
   yes: { text: '多數說是', cls: 'bg-[#EAF3EE] text-[#4D8B6F]' },
   no: { text: '多數說否', cls: 'bg-[#F8ECE8] text-[#C0705A]' },
-  mixed: { text: '意見分歧', cls: 'bg-[#F7F2EA] text-[#8C7A6B]' },
+  mixed: { text: '意見分歧', cls: 'bg-[#F8ECDC] text-[#73533E]' },
   insufficient: null,
 };
 const EMPTY: Tally = { yes: 0, no: 0, onSite: 0, lastAt: null, verdict: 'insufficient', flagged: false };
@@ -101,26 +101,26 @@ export default function OwnerReports({
     const answered = data ? data.questions.filter(q => { const t = data.tally[q.key]; return t && t.yes + t.no > 0; }) : [];
     return (
       <div className="px-5 pb-4">
-        <h3 className="text-xs md:text-sm font-black text-[#38312D] flex items-center mb-1">
-          <span className="w-1.5 h-3.5 rounded-full bg-[#B88746] mr-2"></span>
+        <h3 className="text-xs md:text-sm font-black text-[#42291C] flex items-center mb-1">
+          <span className="w-1.5 h-3.5 rounded-full bg-[#F6B55F] mr-2"></span>
           飼主回報
         </h3>
-        <p className="text-[10px] text-[#8C7A6B] mb-2.5">來自 Pawink 飼主的親身經驗，僅供參考，不代表店家或 Pawink 認證。</p>
+        <p className="text-[10px] text-[#73533E] mb-2.5">來自 Pawink 飼主的親身經驗，僅供參考，不代表店家或 Pawink 認證。</p>
         {!data ? (
-          <div className="text-[11px] text-[#A67C52]">讀取中…</div>
+          <div className="text-[11px] text-[#73533E]">讀取中…</div>
         ) : answered.length === 0 ? (
-          <div className="text-[11px] text-[#8C7A6B]">還沒有飼主回報這家店。</div>
+          <div className="text-[11px] text-[#73533E]">還沒有飼主回報這家店。</div>
         ) : (
           <ul className="space-y-1.5">
             {answered.map(q => {
               const t = data.tally[q.key] || EMPTY;
               const v = VERDICT[t.verdict];
               return (
-                <li key={q.key} className="text-[12px] text-[#38312D]">
+                <li key={q.key} className="text-[12px] text-[#42291C]">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-bold">{q.label}</span>
                     {v && <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md ${v.cls}`}>{v.text}</span>}
-                    <span className="text-[10px] text-[#8C7A6B]">{countText(t)}{t.yes + t.no < MIN_REPORTS_TO_OVERTURN ? '・回報還少，僅供參考' : ''}</span>
+                    <span className="text-[10px] text-[#73533E]">{countText(t)}{t.yes + t.no < MIN_REPORTS_TO_OVERTURN ? '・回報還少，僅供參考' : ''}</span>
                   </div>
                   {t.flagged && <div className="text-[10px] font-bold text-[#C0705A]">近期有飼主反映可能已改變</div>}
                 </li>
@@ -132,7 +132,7 @@ export default function OwnerReports({
           <button
             type="button"
             onClick={onOpenForm}
-            className="mt-2 text-[12px] font-black text-[#B88746] underline underline-offset-2 hover:text-[#A67C52]"
+            className="mt-2 text-[12px] font-black text-[#814819] underline underline-offset-2 hover:text-[#73533E]"
           >
             我去過，幫忙回報（每題 {POINTS_PER_REPORT} 點）
           </button>
@@ -144,7 +144,7 @@ export default function OwnerReports({
   // ---- 回報視窗：回答問題 ----
   return (
     <div>
-      <p className="text-[11px] text-[#8C7A6B] mb-2.5">
+      <p className="text-[11px] text-[#73533E] mb-2.5">
         {data && !data.loggedIn
           ? `不登入也能回報；登入後每題可得 ${POINTS_PER_REPORT} 點。`
           : `第一次回報每題 ${POINTS_PER_REPORT} 點（${POINTS_PENDING_DAYS} 天後入帳），每天最多 ${DAILY_REPORT_POINTS_CAP} 點。`}
@@ -152,7 +152,7 @@ export default function OwnerReports({
       </p>
 
       {!data ? (
-        <div className="text-[11px] text-[#A67C52]">讀取中…</div>
+        <div className="text-[11px] text-[#73533E]">讀取中…</div>
       ) : (
         <div className="space-y-2">
           {data.questions.map(q => {
@@ -161,13 +161,13 @@ export default function OwnerReports({
             const total = t.yes + t.no;
             const myFlag = data.myFlags?.includes(q.key);
             return (
-              <div key={q.key} className="bg-white ring-1 ring-[#E8DFD8] rounded-2xl px-3 py-2 flex items-center gap-2">
+              <div key={q.key} className="bg-white ring-1 ring-[#E8D4BC] rounded-2xl px-3 py-2 flex items-center gap-2">
                 <div className="flex-1 min-w-0">
-                  <div className="text-[12px] font-bold text-[#38312D]">{q.label}</div>
-                  <div className="text-[10px] text-[#8C7A6B]">{total === 0 ? '還沒有人回報' : countText(t)}</div>
+                  <div className="text-[12px] font-bold text-[#42291C]">{q.label}</div>
+                  <div className="text-[10px] text-[#73533E]">{total === 0 ? '還沒有人回報' : countText(t)}</div>
                   {t.flagged && <div className="text-[10px] font-bold text-[#C0705A]">近期有飼主反映可能已改變，歡迎重新回報</div>}
                   {total > 0 && (
-                    <button type="button" disabled={busy === q.key || myFlag} onClick={() => flag(q.key)} className="text-[10px] text-[#A67C52] underline disabled:no-underline disabled:opacity-60">
+                    <button type="button" disabled={busy === q.key || myFlag} onClick={() => flag(q.key)} className="text-[10px] text-[#73533E] underline disabled:no-underline disabled:opacity-60">
                       {myFlag ? '已反映可能已改變' : '這題好像不對了'}
                     </button>
                   )}
@@ -182,7 +182,7 @@ export default function OwnerReports({
                     className={`text-[11px] font-black px-3 py-1.5 rounded-xl transition-all active:scale-95 ${
                       mine === v
                         ? (v ? 'bg-[#4D8B6F] text-white' : 'bg-[#C0705A] text-white')
-                        : 'bg-[#F7F2EA] text-[#38312D] hover:bg-[#E8DFD8]'
+                        : 'bg-[#F8ECDC] text-[#42291C] hover:bg-[#E8D4BC]'
                     } disabled:opacity-50`}
                   >
                     {v ? '是' : '否'}
@@ -196,8 +196,8 @@ export default function OwnerReports({
       {note && <p className="text-[11px] font-bold text-[#4D8B6F] mt-2" role="status">{note}</p>}
       {data && !data.loggedIn && (
         <div className={`mt-2 rounded-xl px-3 py-2 ${askLogin ? 'bg-[#FFF4E5] ring-1 ring-[#F0D9B5]' : ''}`}>
-          {askLogin && <p className="text-[11px] text-[#38312D] mb-1">登入後回報，每題可得 {POINTS_PER_REPORT} 點，剛剛的回報也會存到你的帳號。</p>}
-          <button type="button" onClick={onLogin} className="text-[11px] font-bold text-[#B88746] underline">
+          {askLogin && <p className="text-[11px] text-[#42291C] mb-1">登入後回報，每題可得 {POINTS_PER_REPORT} 點，剛剛的回報也會存到你的帳號。</p>}
+          <button type="button" onClick={onLogin} className="text-[11px] font-bold text-[#814819] underline">
             登入領點數（註冊送 100 點）
           </button>
         </div>
