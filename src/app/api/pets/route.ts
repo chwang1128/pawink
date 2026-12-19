@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/auth';
 import { parsePetInput, toProfile } from '@/lib/pet-input';
 import { createPet, listPets, MAX_PETS_PER_OWNER, isMissingOwnerError } from '@/lib/pets';
+import { rewardProfileFields } from '@/lib/pet-rewards';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `每個帳號最多 ${MAX_PETS_PER_OWNER} 隻毛孩` }, { status: 409 });
     }
     const pet = await createPet(userId, parsed.data);
-    return NextResponse.json({ pet: toProfile(pet) }, { status: 201 });
+    // 補齊檔案的點數：發點失敗不影響存檔
+    const reward = await rewardProfileFields(userId, pet.id, parsed.data).catch(() => ({ earned: 0, fields: [] }));
+    return NextResponse.json({ pet: toProfile(pet), reward }, { status: 201 });
   } catch (err: any) {
     if (isMissingOwnerError(err)) return NextResponse.json({ error: '登入狀態已失效，請重新登入' }, { status: 401 });
     console.error('[api/pets] 新增失敗', err?.message);

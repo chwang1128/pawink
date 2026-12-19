@@ -98,12 +98,30 @@ model Pet {
   // 週期（天）：空值＝依預設週期推估（驅蟲 30／長效 90、疫苗 365）
   medIntervalDays     Int?
   vaccineIntervalDays Int?
+  // 資料完整度與健康任務（第 1 批 P 幣任務）
+  allergies       String?   // 過敏史（可填「無」）
+  chipNumber      String?   // 晶片號碼 9～15 碼數字
+  neutered        Boolean?  // 絕育：true 已絕育 false 未絕育 null 未填
+  checkupLastDate DateTime? // 上次年度健檢
+  weightLogs    PetWeightLog[]
   vaccines      VaccineRecord[]
   virtualPet    VirtualPet?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @default(now()) @updatedAt
 
   @@index([ownerId])
+}
+
+// 體重紀錄（每月體重回報）
+model PetWeightLog {
+  id         String   @id @default(uuid())
+  petId      String
+  pet        Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  weightKg   Float
+  measuredAt DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([petId, measuredAt])
 }
 
 model VaccineRecord {

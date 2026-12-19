@@ -13,6 +13,10 @@ export interface PetProfileInput {
   vaccineLastDate: string; // YYYY-MM-DD 或空字串
   medIntervalDays: string;     // 天數，空字串＝依預設週期推估
   vaccineIntervalDays: string; // 天數，空字串＝依預設週期推估
+  allergies: string;        // 過敏史（可填「無」）
+  chipNumber: string;       // 晶片號碼
+  neutered: '' | 'yes' | 'no';
+  checkupLastDate: string;  // 上次年度健檢 YYYY-MM-DD 或空字串
 }
 
 export interface PetData {
@@ -28,6 +32,10 @@ export interface PetData {
   vaccineLastDate: Date | null;
   medIntervalDays: number | null;
   vaccineIntervalDays: number | null;
+  allergies: string | null;
+  chipNumber: string | null;
+  neutered: boolean | null;
+  checkupLastDate: Date | null;
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -56,7 +64,8 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
   const birthday = date(body?.birthday);
   const medLastDate = date(body?.medLastDate);
   const vaccineLastDate = date(body?.vaccineLastDate);
-  if (birthday === 'invalid' || medLastDate === 'invalid' || vaccineLastDate === 'invalid') {
+  const checkupLastDate = date(body?.checkupLastDate);
+  if (birthday === 'invalid' || medLastDate === 'invalid' || vaccineLastDate === 'invalid' || checkupLastDate === 'invalid') {
     return { ok: false, error: '日期格式不正確' };
   }
 
@@ -68,6 +77,11 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
     if (!Number.isFinite(n) || n <= 0 || n > 150) return { ok: false, error: '體重請填 0 到 150 公斤之間的數字' };
     weightKg = Math.round(n * 10) / 10;
   }
+
+  // 晶片號碼：只留數字 台灣常見 15 碼 舊晶片 9～10 碼
+  const chipRaw = typeof body?.chipNumber === 'string' ? body.chipNumber.replace(/[\s-]/g, '') : '';
+  if (chipRaw && !/^\d{9,15}$/.test(chipRaw)) return { ok: false, error: '晶片號碼請填 9 到 15 碼數字' };
+  const neutered = body?.neutered === 'yes' ? true : body?.neutered === 'no' ? false : null;
 
   return {
     ok: true,
@@ -84,6 +98,10 @@ export function parsePetInput(body: any): { ok: true; data: PetData } | { ok: fa
       vaccineLastDate,
       medIntervalDays: parseInterval(body?.medIntervalDays),
       vaccineIntervalDays: parseInterval(body?.vaccineIntervalDays),
+      allergies: text(body?.allergies, 100),
+      chipNumber: chipRaw || null,
+      neutered,
+      checkupLastDate,
     },
   };
 }
@@ -107,6 +125,10 @@ export function toProfile(pet: any): PetProfileInput & { id: string } {
     vaccineLastDate: ymd(vaccine?.administeredAt),
     medIntervalDays: pet.medIntervalDays ? String(pet.medIntervalDays) : '',
     vaccineIntervalDays: pet.vaccineIntervalDays ? String(pet.vaccineIntervalDays) : '',
+    allergies: pet.allergies || '',
+    chipNumber: pet.chipNumber || '',
+    neutered: pet.neutered === true ? 'yes' : pet.neutered === false ? 'no' : '',
+    checkupLastDate: ymd(pet.checkupLastDate),
   };
 }
 

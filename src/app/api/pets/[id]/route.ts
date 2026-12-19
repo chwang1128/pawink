@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/auth';
 import { parsePetInput, toProfile } from '@/lib/pet-input';
 import { updatePet } from '@/lib/pets';
+import { rewardProfileFields } from '@/lib/pet-rewards';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,9 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   try {
     const pet = await updatePet(userId, params.id, parsed.data);
     if (!pet) return NextResponse.json({ error: '找不到這隻毛孩' }, { status: 404 });
-    return NextResponse.json({ pet: toProfile(pet) });
+    // 補齊檔案的點數：發點失敗不影響存檔
+    const reward = await rewardProfileFields(userId, pet.id, parsed.data).catch(() => ({ earned: 0, fields: [] }));
+    return NextResponse.json({ pet: toProfile(pet), reward });
   } catch (err: any) {
     console.error('[api/pets/:id] 更新失敗', err?.message);
     return NextResponse.json({ error: '暫時無法儲存寵物檔案' }, { status: 503 });
