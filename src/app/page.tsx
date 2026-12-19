@@ -681,6 +681,32 @@ export default function FullMapAIPortal() {
   const [lastKeyword, setLastKeyword] = useState('寵物');
   const [lastSearchMode, setLastSearchMode] = useState<'gps' | 'mapCenter'>('gps');
   const [showSearchHereBtn, setShowSearchHereBtn] = useState(false);
+  // 頁首分類列：放不下時哪一邊還有按鈕（淡出提示） 滑鼠滾輪改成左右滑
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [chipsFade, setChipsFade] = useState({ l: false, r: false });
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return;
+    const update = () => {
+      const l = el.scrollLeft > 2;
+      const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setChipsFade(f => (f.l === l && f.r === r ? f : { l, r }));
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    el.addEventListener('scroll', update, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', update); el.removeEventListener('wheel', onWheel); };
+  }, []);
+  const chipsMask = chipsFade.l || chipsFade.r
+    ? `linear-gradient(to right, ${chipsFade.l ? 'transparent, black 40px' : 'black, black'}, ${chipsFade.r ? 'black calc(100% - 40px), transparent' : 'black'})`
+    : undefined;
   
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
   const [hasAutoSearched, setHasAutoSearched] = useState(false);
@@ -1389,8 +1415,10 @@ export default function FullMapAIPortal() {
       <div id="full-map" className="absolute inset-0 z-0 h-full w-full"></div>
 
       {/* 2. 頂部 Header */}
-      <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start pointer-events-none">
-        <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4 shrink-0 md:shrink md:min-w-0 md:w-auto">
+      {/* 頁首三區：品牌｜找服務（分類底座）｜我的（簽到 P 幣 毛孩 帳號 底座） */}
+      {/* 桌機：左邊這層用 md:contents 拆開 讓品牌 分類 我的成為頁首的三個直屬區塊 平均分開 */}
+      <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start md:items-center md:gap-6 pointer-events-none">
+        <div className="flex flex-col space-y-3 shrink-0 md:contents">
           
           <div className={`${glassmorphism} px-2.5 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-1.5 md:space-x-3 pointer-events-auto self-start shrink-0 border border-[#E8D4BC]`}>
             <div className="w-7 h-7 md:w-9 md:h-9 relative flex items-center justify-center shrink-0">
@@ -1409,22 +1437,30 @@ export default function FullMapAIPortal() {
             </span>
           </div>
 
-          <div className="hidden md:flex items-center space-x-2.5 overflow-x-auto hide-scrollbar pointer-events-auto w-full md:w-auto md:min-w-0 px-1 pt-1 pb-3 -mb-2">
-            {QUICK_FILTERS.map(filter => (
-              <button
-                key={filter.label}
-                onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
-                className={`${glassmorphism} flex items-center gap-2 pl-2.5 pr-4 h-12 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
-              >
-                <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-8 h-8 object-contain" draggable={false} />
-                <span>{filter.label}</span>
-              </button>
-            ))}
-          </div>
+          {/* 找服務：分類按鈕放在同一條底座裡 放不下時在底座裡左右滑 */}
+          <nav aria-label="服務分類" className="hidden md:flex md:min-w-0 pointer-events-auto rounded-full bg-[#F3E3CF]/95 backdrop-blur-sm ring-1 ring-[#DCC3A5] shadow-[inset_0_2px_4px_rgb(112_68_30_/_10%),0_4px_12px_rgb(94_60_29_/_12%)] px-1 py-1">
+            {/* 放不下時在底座裡左右滑（滑鼠滾輪也可以） 哪一邊還有按鈕就淡出提示 */}
+            <div
+              ref={chipsRef}
+              className="flex items-center gap-2 overflow-x-auto hide-scrollbar min-w-0 px-1.5 pt-1 pb-2.5 -mb-1.5"
+              style={{ maskImage: chipsMask, WebkitMaskImage: chipsMask }}
+            >
+              {QUICK_FILTERS.map(filter => (
+                <button
+                  key={filter.label}
+                  onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
+                  className={`${glassmorphism} flex items-center gap-2 pl-2 pr-4 h-10 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
+                >
+                  <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-8 h-8 object-contain" draggable={false} />
+                  <span>{filter.label}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
         </div>
 
-        {/* 右側：P 幣餘額（登入後）＋寵物生命檔案卡按鈕 */}
-        <div className="flex items-center space-x-1 md:space-x-2 pointer-events-auto min-w-0 md:shrink-0 md:ml-2">
+        {/* 我的：簽到 P 幣餘額（登入後）＋寵物生命檔案卡＋帳號 桌機放在同一個底座 */}
+        <div className="flex items-center space-x-1 md:space-x-2 pointer-events-auto min-w-0 md:shrink-0 md:rounded-full md:bg-[#F3E3CF]/95 md:backdrop-blur-sm md:ring-1 md:ring-[#DCC3A5] md:shadow-[inset_0_2px_4px_rgb(112_68_30_/_10%),0_4px_12px_rgb(94_60_29_/_12%)] md:px-2 md:pt-2 md:pb-2.5">
           {coins !== null && rewards && (
             <DailyRewards
               rewards={rewards}
@@ -1434,12 +1470,14 @@ export default function FullMapAIPortal() {
           {coins !== null && (
             <PointsPill coins={coins} pending={pendingCoins} expiring={expiringCoins} onOpenShop={() => { setShopTab(undefined); setShopOpen(true); }} />
           )}
+          {/* 「每日任務 P 幣」和「毛孩 帳號」之間的分隔線 */}
+          {coins !== null && <span aria-hidden="true" className="hidden md:block w-px h-7 bg-[#DCC3A5] shrink-0" />}
           <button 
             onClick={() => {
               setPetTempProfile(petProfile);
               setIsPetModalOpen(true);
             }}
-            className={`${glassmorphism} hover:bg-[#F8ECDC] transition-all px-3 py-1.5 md:px-4 md:py-2 rounded-full flex items-center space-x-1.5 md:space-x-2 border border-[#E8D4BC] shadow-sm cursor-pointer group min-w-0 whitespace-nowrap relative after:absolute after:-inset-1 after:content-[''] md:after:hidden`}
+            className={`${glassmorphism} hover:bg-[#F8ECDC] transition-all px-3 py-1.5 md:px-4 md:py-0 md:h-10 rounded-full flex items-center space-x-1.5 md:space-x-2 border border-[#E8D4BC] shadow-sm cursor-pointer group min-w-0 whitespace-nowrap relative after:absolute after:-inset-1 after:content-[''] md:after:hidden`}
           >
             <span className="hidden min-[400px]:inline text-lg leading-none" aria-hidden="true">{petProfile.type === 'dog' ? '🐶' : '🐱'}</span>
             <div className="flex flex-col text-left min-w-0 max-w-[96px] md:max-w-none">
