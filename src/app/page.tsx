@@ -243,7 +243,7 @@ export default function FullMapAIPortal() {
   const [isListening, setIsListening] = useState(false);
 
   const [petProfile, setPetProfile] = useState<PetProfile>({
-    name: '來福',
+    name: '小黃',
     type: 'dog',
     breed: '柴犬',
     birthday: '2023-04-15',
@@ -2263,7 +2263,7 @@ export default function FullMapAIPortal() {
                       type="text"
                       value={tempProfile.name}
                       onChange={(e) => setPetTempProfile({...tempProfile, name: e.target.value})}
-                      placeholder="例如：來福"
+                      placeholder="例如：小黃"
                       className="w-full bg-white border-2 border-[#E8D4BC] rounded-[16px] shadow-clay-input px-3 py-2.5 text-sm font-bold text-[#42291C] outline-none focus:ring-2 focus:ring-[#F6B55F]/20 focus:border-[#814819]"
                     />
                   </div>
