@@ -14,11 +14,11 @@ const TIMEOUT_MS = 8000;
 const DAILY_TOTAL = Number(process.env.GROUNDING_DAILY_CAP) || 150;
 const DAILY_PER_CLIENT = Number(process.env.GROUNDING_DAILY_PER_CLIENT) || 30;
 
-async function callGemini(apiKey: string, system: string, user: string, tool: object, lat: number, lng: number) {
+async function callGemini(apiKey: string, system: string, user: string, tool: object, lat: number, lng: number, model = MODEL) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       signal: ctrl.signal,
@@ -92,10 +92,12 @@ export async function POST(req: Request) {
     console.info('[api/grounding] 已達每日上限，略過');
     return NextResponse.json(empty);
   }
+  // 暫時：預覽版測試用 合併前移除
+  const exp = process.env.VERCEL_ENV === 'preview' && body?._exp ? { noFallback: !!body._exp.noFallback, model: typeof body._exp.model === 'string' ? body._exp.model.replace(/[^a-z0-9.\-]/g, '') : '' } : { noFallback: false, model: '' };
   const user = buildUserPrompt(r);
   const t0 = Date.now();
   const [mapsData, searchData] = await Promise.all([
-    callGemini(apiKey, buildMapsSystem(r.features), user, { googleMaps: {} }, lat, lng),
+    callGemini(apiKey, buildMapsSystem(r.features, exp.noFallback), user, { googleMaps: {} }, lat, lng, exp.model || MODEL),
     callGemini(apiKey, buildSearchSystem(r.features), user, { googleSearch: {} }, lat, lng),
   ]);
   const result: GroundingResult = { maps: parseMaps(mapsData, r.features), search: parseSearch(searchData, r.features) };
