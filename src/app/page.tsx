@@ -444,8 +444,10 @@ export default function FullMapAIPortal() {
       setPetProfile(pick);
       if (j.tasks) setHealthTasks(j.tasks);
       if (task === 'weight') setWeightInput('');
+      setTaskDates(d => { const n = { ...d }; delete n[task]; return n; });
       const label = { med: '驅蟲', vaccine: '疫苗', checkup: '年度健檢', weight: '體重' }[task];
       if (j.earned > 0) { showNotice(`已記錄${label}`); refreshPoints(); }
+      else if (j.corrected) showNotice(`已把上次${label}日期改成 ${String(date).replace(/-/g, '/')} 下次日期也跟著更新（更正日期不發點）`);
       else if (j.stale) showNotice(`已補記${label} 比現有紀錄舊 所以不更新下次日期 也不發點`);
       else showNotice(`已記錄${label}（這個週期的點數已經領過了）`);
     } catch {
@@ -1774,7 +1776,7 @@ export default function FullMapAIPortal() {
       {/* 💻 電腦與手機共用對話視窗 */}
       {!isAiBoxMinimized && (
         <div className={`flex absolute bottom-[var(--kb,0px)] md:bottom-6 md:right-6 w-full ${isAiCompact ? 'md:w-[300px] lg:w-[320px]' : 'md:w-[340px] lg:w-[400px]'} z-[70] flex-col pointer-events-none animate-in slide-in-from-bottom-10`}>
-          <div className={`bg-[#FFFDF8] rounded-t-[32px] md:rounded-[36px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[306px]' : 'md:h-[560px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8D4BC] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
+          <div className={`bg-[#FFFDF8] rounded-t-[32px] md:rounded-[36px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[440px]' : 'md:h-[620px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8D4BC] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
             <div className="absolute top-0 left-0 right-0 h-40 bg-gradient-to-b from-[#F6B55F]/10 to-transparent pointer-events-none"></div>
             
             <div className="w-full flex justify-center pb-3 md:hidden" onClick={() => { setIsAiBoxMinimized(true); setHasOpenedAi(true); }}>
@@ -1809,10 +1811,10 @@ export default function FullMapAIPortal() {
               </div>
             </div>
             
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-4 py-2 pr-3 hide-scrollbar relative z-10">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 py-2 pr-3 hide-scrollbar relative z-10">
               {messages.map((m, idx) => (
                 <div key={idx} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`p-4 rounded-[20px] max-w-[88%] text-[14px] leading-relaxed shadow-sm ${
+                  <div className={`px-3.5 py-2.5 rounded-[18px] max-w-[90%] text-[12.5px] md:text-[12.5px] leading-relaxed shadow-sm ${
                     m.sender === 'user' 
                       ? 'bg-[#FFE6BB] text-[#42291C] rounded-tr-sm shadow-clay-bubble' 
                       : 'bg-white ring-1 ring-[#E8D4BC] text-[#42291C] rounded-tl-sm whitespace-pre-line font-medium shadow-clay-bubble'
@@ -2601,7 +2603,16 @@ export default function FullMapAIPortal() {
                 {/* 健康提醒：依目前填的日期與週期即時算出下次到期日 */}
                 <div className="rounded-2xl border border-[#E8D4BC] bg-white p-3 space-y-2" aria-live="polite">
                   <p className="text-xs font-black text-[#42291C]">健康提醒</p>
-                  {healthSchedule(tempProfile).map((h: HealthItem) => {
+                  {healthSchedule({
+                    // 打卡列選了日期：馬上用那個日期試算下次日期和剩幾天（按記錄完成才會存）
+                    ...tempProfile,
+                    medLastDate: taskDates.med || tempProfile.medLastDate,
+                    vaccineLastDate: taskDates.vaccine || tempProfile.vaccineLastDate,
+                    checkupLastDate: taskDates.checkup || tempProfile.checkupLastDate,
+                  }).map((h: HealthItem) => {
+                    const savedLast = ({ med: tempProfile.medLastDate, vaccine: tempProfile.vaccineLastDate, checkup: tempProfile.checkupLastDate } as Record<string, string>)[h.key];
+                    const picked = taskDates[h.key];
+                    const previewing = !!picked && picked !== savedLast;
                     const tone = h.status === 'overdue' ? 'bg-[#FDECEA] text-[#B4382B] border-[#F3C1BA]'
                       : h.status === 'soon' ? 'bg-[#FFF4E0] text-[#A86412] border-[#F5D9A8]'
                       : h.status === 'ok' ? 'bg-[#EBF4EE] text-[#3B6E57] border-[#CDE3DC]'
@@ -2615,6 +2626,12 @@ export default function FullMapAIPortal() {
                           </p>
                         )}
                         {renderTaskRow(h.key)}
+                        {previewing && (
+                          <p className="mt-1 text-[10px] font-black">
+                            ↑ 依你選的日期試算 按「記錄完成」才會存起來
+                            {savedLast && picked! < savedLast ? '（比目前紀錄早 會更正上次日期 不發點）' : ''}
+                          </p>
+                        )}
                       </div>
                     );
                   })}

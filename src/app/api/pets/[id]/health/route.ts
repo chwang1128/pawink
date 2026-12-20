@@ -53,18 +53,21 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   try {
     const pet = await prisma.pet.findFirst({
       where: { id: params.id, ownerId: userId },
-      include: { vaccines: { orderBy: { administeredAt: 'desc' }, take: 1 } },
+      include: { vaccines: { orderBy: { administeredAt: 'desc' }, take: 2 } },
     });
     if (!pet) return NextResponse.json({ error: '找不到這隻毛孩' }, { status: 404 });
 
-    // 補記的日期比現有紀錄舊：只存歷史 不蓋掉比較新的日期或體重 也不發點
+    // 驅蟲 疫苗 健檢選了比現有紀錄早的日期＝更正上次日期（下次日期跟著變）不發點
+    // 點數是依領取時間算週期 不看這個日期 所以改早不會多領
+    // 體重比現有紀錄舊：只存歷史 不蓋掉比較新的體重 也不發點
     let stale = false;
+    let corrected = false;
     if (task === 'med') {
-      stale = !!pet.medLastDate && day < pet.medLastDate;
-      if (!stale) await prisma.pet.update({ where: { id: pet.id }, data: { medLastDate: day } });
+      corrected = !!pet.medLastDate && day < pet.medLastDate;
+      await prisma.pet.update({ where: { id: pet.id }, data: { medLastDate: day } });
     } else if (task === 'checkup') {
-      stale = !!pet.checkupLastDate && day < pet.checkupLastDate;
-      if (!stale) await prisma.pet.update({ where: { id: pet.id }, data: { checkupLastDate: day } });
+      corrected = !!pet.checkupLastDate && day < pet.checkupLastDate;
+      await prisma.pet.update({ where: { id: pet.id }, data: { checkupLastDate: day } });
     } else if (task === 'weight') {
       const newest = await prisma.petWeightLog.findFirst({ where: { petId: pet.id }, orderBy: { measuredAt: 'desc' }, select: { measuredAt: true } });
       stale = !!newest && day < newest.measuredAt;
@@ -73,18 +76,24 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         prisma.petWeightLog.create({ data: { petId: pet.id, weightKg: weightKg!, measuredAt: day } }),
       ]);
     } else {
-      const latest = pet.vaccines[0];
-      stale = !!latest && day < latest.administeredAt;
+      const [latest, prev] = pet.vaccines;
+      // 只有日期落在「前一筆」和「最近一筆」之間才算更正最近一筆；比前一筆還早＝補記更早的劑次（幼犬多劑） 不動最近一筆
+      const earlier = !!latest && day < latest.administeredAt;
+      corrected = earlier && (!prev || day > prev.administeredAt);
+      stale = earlier && !corrected;
       const name = (typeof body?.vaccineName === 'string' && body.vaccineName.trim().slice(0, 50)) || latest?.vaccineName || '核心疫苗';
-      if (!latest || latest.administeredAt.getTime() !== day.getTime()) {
+      if (corrected) {
+        // 更正最近一筆的施打日期 不另外新增一筆
+        await prisma.vaccineRecord.update({ where: { id: latest!.id }, data: { vaccineName: name, administeredAt: day, nextDueDate: nextVaccineDue(day, pet.vaccineIntervalDays) } });
+      } else if (!latest || latest.administeredAt.getTime() !== day.getTime()) {
         await prisma.vaccineRecord.create({ data: { petId: pet.id, vaccineName: name, administeredAt: day, nextDueDate: nextVaccineDue(day, pet.vaccineIntervalDays) } });
       }
     }
 
-    const earned = stale ? 0 : await rewardHealthTask(userId, pet.id, task).catch(() => 0);
+    const earned = stale || corrected ? 0 : await rewardHealthTask(userId, pet.id, task).catch(() => 0);
     const fresh = await prisma.pet.findUniqueOrThrow({ where: { id: pet.id }, include: { vaccines: { orderBy: { administeredAt: 'desc' }, take: 1 } } });
     const status = await healthTaskStatus(userId, pet.id);
-    return NextResponse.json({ pet: toProfile(fresh), earned, stale, tasks: status?.tasks ?? null });
+    return NextResponse.json({ pet: toProfile(fresh), earned, stale, corrected, tasks: status?.tasks ?? null });
   } catch (e: any) {
     console.error('[api/pets/:id/health] 打卡失敗', e?.message);
     return NextResponse.json({ error: '暫時無法記錄 等一下再試' }, { status: 503 });
