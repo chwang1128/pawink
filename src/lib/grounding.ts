@@ -58,7 +58,14 @@ function conditionRule(features: string[], sourceName: string) {
 }
 
 export function buildMapsSystem(features: string[]) {
-  return `你是台灣寵物服務助理。一定要使用 Google 地圖工具查詢，只查一次。\n${conditionRule(features, 'Google 地圖上的店家資訊與評論')}\n${COMMON_RULES}`;
+  // 先查再答：查詢只用「地區＋類別」 條件放進查詢會查不到 條件留到讀評論時判斷
+  // 有條件時不用「只列符合的店」：實測模型會不查地圖直接回「沒有明確提到」 拿不到地點 ID 卡片無法標 AI 提到
+  // 改成列附近的店 逐家寫店家資訊或評論有沒有提到條件 沒提到就寫沒提到
+  const search = '回答前一定要先呼叫 Google 地圖工具，查詢字詞只用「地區＋服務類別」（例如「大安區 寵物旅館」），不要把條件放進查詢字詞。';
+  const rule = features.length
+    ? `列出最符合家長需求的店，格式「店名－原因」，原因要說清楚店家資訊或評論有沒有提到：${features.join('、')}；沒提到就寫沒提到，不要猜。`
+    : conditionRule(features, 'Google 地圖上的店家資訊與評論');
+  return `你是台灣寵物服務助理。${search}\n${rule}\n${COMMON_RULES}`;
 }
 
 export function buildSearchSystem(features: string[]) {
