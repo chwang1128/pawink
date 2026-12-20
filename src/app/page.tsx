@@ -1781,7 +1781,15 @@ export default function FullMapAIPortal() {
           <p className="mx-3 md:mx-6 mb-1.5 inline-flex max-w-[calc(100%-24px)] items-center gap-1 rounded-full bg-[#FFFDF8]/92 backdrop-blur-xl ring-1 ring-[#E8D4BC] shadow-sm px-3 py-1 text-[11px] md:text-xs font-black text-[#42291C] pointer-events-auto" role="status">
             {/* 最重要的放最前面：窄的時候後面會被截掉 */}
             <span className="truncate" title="AI 回答提到：AI 依 Google 地圖查證時的回答裡有提到這家（內容請看對話裡 AI 的原文）；飼主回報符合：去過的飼主回報有這個條件">
-              <b className="font-black">AI 回答提到 {displayedStores.filter(st => st.aiMentioned).length} 家</b>・飼主回報符合 {displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length} 家（{wantedConds.join('＋')}）・共 {displayedStores.length} 家
+              {(() => {
+                // 數字是 0 就不寫數字：「提到 0 家」會和 AI 回答的內容互相矛盾
+                const ai = displayedStores.filter(st => st.aiMentioned).length;
+                const ok = displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length;
+                const parts = [ai > 0 ? `AI 回答提到 ${ai} 家` : '', ok > 0 ? `飼主回報符合 ${ok} 家` : ''].filter(Boolean);
+                return parts.length
+                  ? <><b className="font-black">{parts.join('・')}</b>（{wantedConds.join('＋')}）・共 {displayedStores.length} 家</>
+                  : <>依你的條件（{wantedConds.join('＋')}）整理・共 {displayedStores.length} 家</>;
+              })()}
             </span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
           </p>
@@ -1831,23 +1839,40 @@ export default function FullMapAIPortal() {
                     <span className="shrink-0 text-[10px] font-black text-[#4D8B6F] bg-[#EAF3EE] rounded px-1 whitespace-nowrap" title="AI 依 Google 地圖查證時提到這家，內容請看對話裡的原文；未提到不代表不符合">🔍 AI 提到</span>
                   )}
                 </div>
-                {/* 每個條件的飼主回報：✓ 有回報符合／尚無回報／✗ 回報不符合（AI 查證只在對話裡看原文 不標在這裡） */}
-                {wantedConds.length > 0 && (
-                  <div className="flex flex-wrap gap-0.5 mt-0.5 pb-0.5">
-                    {wantedConds.map(c => {
-                      const st = store.checks?.[c]?.status;
-                      const label = st === 'yes' ? `✓ 飼主回報：${c}` : st === 'no' ? `✗ 飼主回報：${negOf(c)}` : st === 'mixed' ? `⚠ ${c}：回報不一` : checkPending > 0 && !store.checks ? `${c}：讀取中` : `${c}：尚無回報`;
-                      const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : st === 'mixed' ? 'bg-[#FFF4E0] text-[#A86412]' : 'bg-[#F1ECE6] text-[#73533E]';
-                      // 手機卡片窄：用短標示，點開店家可看完整說明
-                      const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : st === 'mixed' ? `⚠ ${c}` : checkPending > 0 && !store.checks ? `${c} 讀取中` : `${c} 尚無回報`;
-                      return (
-                        <span key={c} className={`text-[10px] font-black leading-tight rounded px-1 py-0.5 whitespace-nowrap max-w-full truncate ${tone}`}>
-                          <span className="md:hidden" aria-hidden="true">{short}</span><span className="hidden md:inline">{label}</span><span className="sr-only md:hidden">{label}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
+                {/* 每個條件的飼主回報：只列已經有人回報的條件（✓ 符合／✗ 不符合／⚠ 回報不一）
+                    都還沒人回報時整張卡只留一行邀請（AI 查證只在對話裡看原文 不標在這裡） */}
+                {wantedConds.length > 0 && (() => {
+                  const reported = wantedConds.filter(c => { const st = store.checks?.[c]?.status; return st === 'yes' || st === 'no' || st === 'mixed'; });
+                  if (!reported.length) {
+                    if (checkPending > 0 && !store.checks) return <p className="mt-0.5 text-[10px] font-bold text-[#73533E]">讀取飼主回報中…</p>;
+                    return (
+                      <button
+                        type="button"
+                        onClick={e => { e.stopPropagation(); openReportForm(store); }}
+                        onKeyDown={e => e.stopPropagation()}
+                        className="mt-0.5 max-w-full truncate text-left text-[10px] md:text-[11px] font-black text-[#814819] underline decoration-dotted underline-offset-2 hover:text-[#5E3714]"
+                      >
+                        還沒有飼主回報 · 你去過嗎？回報 +{POINTS_PER_REPORT}P
+                      </button>
+                    );
+                  }
+                  return (
+                    <div className="flex flex-wrap gap-0.5 mt-0.5 pb-0.5">
+                      {reported.map(c => {
+                        const st = store.checks?.[c]?.status;
+                        const label = st === 'yes' ? `✓ 飼主回報：${c}` : st === 'no' ? `✗ 飼主回報：${negOf(c)}` : `⚠ ${c}：回報不一`;
+                        const tone = st === 'yes' ? 'bg-[#EAF3EE] text-[#3B6E57]' : st === 'no' ? 'bg-[#FDECEA] text-[#B4382B]' : 'bg-[#FFF4E0] text-[#A86412]';
+                        // 手機卡片窄：用短標示，點開店家可看完整說明
+                        const short = st === 'yes' ? `✓ ${c}` : st === 'no' ? `✗ ${negOf(c)}` : `⚠ ${c}`;
+                        return (
+                          <span key={c} className={`text-[10px] font-black leading-tight rounded px-1 py-0.5 whitespace-nowrap max-w-full truncate ${tone}`}>
+                            <span className="md:hidden" aria-hidden="true">{short}</span><span className="hidden md:inline">{label}</span><span className="sr-only md:hidden">{label}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
             );

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { townOfPoint } from '@/lib/tw-towns';
 import { clientKey, takeDailyQuota } from '@/lib/usage-limit';
 import {
-  buildMapsSystem, buildSearchSystem, buildUserPrompt, parseMaps, parseSearch,
+  buildMapsSystem, buildSearchSystem, buildUserPrompt, parseMaps, parseSearch, textOf,
   type GroundingRequest, type GroundingResult,
 } from '@/lib/grounding';
 
@@ -27,21 +27,37 @@ async function callGemini(apiKey: string, system: string, user: string, tool: ob
         contents: [{ role: 'user', parts: [{ text: user }] }],
         tools: [tool],
         toolConfig: { retrievalConfig: { latLng: { latitude: lat, longitude: lng }, languageCode: 'zh-TW' } },
-        generationConfig: { temperature: 0.2, maxOutputTokens: 600 },
+        // 上限放寬：模型會先思考再回答 600 太緊時會在寫出內容前就被截斷（回答變空白）；長度由提示詞控制
+        generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
       }),
     });
     const data = await res.json();
     if (!res.ok) {
       console.error('[api/grounding] Gemini 失敗', data?.error?.message);
-      return null;
+      return { __error: `http_${res.status}` };
     }
     return data;
   } catch (e: any) {
     console.warn('[api/grounding] 逾時或錯誤', e?.name || e?.message);
-    return null;
+    return { __error: e?.name === 'AbortError' ? 'timeout' : 'fetch_error' };
   } finally {
     clearTimeout(timer);
   }
+}
+
+// 每一路查證的狀態：錯誤、結束原因、有沒有文字、來源與引用的數量
+function diagOf(data: any) {
+  if (!data) return { status: 'no_data' };
+  if (data.__error) return { status: data.__error };
+  const c = data?.candidates?.[0];
+  const gm = c?.groundingMetadata;
+  return {
+    status: 'ok',
+    finish: c?.finishReason ?? null,
+    hasText: !!textOf(data),
+    chunks: Array.isArray(gm?.groundingChunks) ? gm.groundingChunks.length : 0,
+    supports: Array.isArray(gm?.groundingSupports) ? gm.groundingSupports.length : 0,
+  };
 }
 
 export async function POST(req: Request) {
@@ -78,7 +94,8 @@ export async function POST(req: Request) {
     callGemini(apiKey, buildSearchSystem(r.features), user, { googleSearch: {} }, lat, lng),
   ]);
   const result: GroundingResult = { maps: parseMaps(mapsData, r.features), search: parseSearch(searchData, r.features) };
-  // 監控用：只記次數、延遲與有沒有來源，不記生成文字
-  console.info('[api/grounding]', JSON.stringify({ ms: Date.now() - t0, maps: !!result.maps, search: !!result.search, features: r.features.length }));
-  return NextResponse.json(result);
+  // 診斷：只回狀態與數量 不含生成文字（查哪一路沒有結果時用）
+  const diag = { maps: diagOf(mapsData), search: diagOf(searchData) };
+  console.info('[api/grounding]', JSON.stringify({ ms: Date.now() - t0, maps: !!result.maps, search: !!result.search, features: r.features.length, diag }));
+  return NextResponse.json({ ...result, diag });
 }

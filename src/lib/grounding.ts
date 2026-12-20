@@ -99,6 +99,8 @@ export function parseMaps(data: any, features: string[] = []): GroundingResult['
       if (pid) cited.add(pid);
     }
   }
+  // 模型有用 Google 地圖找到地點、但沒附逐句引用時：改用這次查證回傳的地點（都是 Google 地圖給的地點 ID 不比對店名）
+  if (!cited.size) for (const src of sources) if (src.placeId) cited.add(src.placeId);
   return { text, sources, citedPlaceIds: Array.from(cited) };
 }
 
