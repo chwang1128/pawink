@@ -9,7 +9,11 @@ export interface Npc {
   lines: string[]; // 輪流說的介紹
   promo?: string;
   tag?: string; // 例如「合作店家・示範」
+  kind?: NpcKind; // 店家類型：圍裙顏色不同
 }
+
+// 圍裙顏色依店家類型（art/npc/recolor.py 產生）：寄宿紅 醫院綠 美容藍 餐廳桃紅；其他用原本的金色
+export type NpcKind = 'boarding' | 'vet' | 'grooming' | 'dining';
 
 export interface NpcLayer { destroy(): void }
 
@@ -18,13 +22,13 @@ export const NPC_PAT_EVENT = 'pawink:npc-pat';
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 // 店員人偶圖：ChatGPT 依小黃的黏土風格生成（art/npc）四個姿勢 腳底對齊
-const SPRITE = {
-  idle: '/pet/npc/clerk_idle.webp',
-  wave: '/pet/npc/clerk_wave.webp',
-  guide: '/pet/npc/clerk_guide.webp', // 打開介紹卡時：伸手介紹
-  pat: '/pet/npc/clerk_pat.webp', // 彎腰摸毛孩的頭
-} as const;
-type Pose = keyof typeof SPRITE;
+// idle 站著 wave 揮手 guide 伸手介紹（打開介紹卡時） pat 彎腰摸毛孩的頭
+const POSES = ['idle', 'wave', 'guide', 'pat'] as const;
+type Pose = typeof POSES[number];
+const spriteOf = (p: Pose, kind?: NpcKind) => `/pet/npc/clerk_${p}${kind ? `_${kind}` : ''}.webp`;
+// 站姿拆成頭 身體 左右腳四層（同一張圖用 clip-path 切）讓頭可以晃 腳可以踏步
+const NECK = 0.54; // 頭和身體的分界（高度比例）
+const LEG = 0.82; // 腳開始的位置
 // 圖裡腳底中心在寬度的 43% 位置
 const FEET_X = 0.43;
 // 地圖上的大小（之前 60×80 太擠 縮成約七成）；人偶站在店家圖釘左邊多少 px
@@ -38,10 +42,23 @@ function injectStyle() {
   styled = true;
   const st = document.createElement('style');
   st.textContent = `
-  @keyframes npcbob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
+  @keyframes npcbob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-1.5px) } }
   @keyframes npcpat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(2px) } }
+  @keyframes npchead { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+  @keyframes npcnod { 0%,100% { transform: rotate(0) translateY(0) } 30% { transform: rotate(2deg) translateY(1.5%) } 60% { transform: rotate(-2deg) translateY(0) } }
+  @keyframes npcstepl { 0%,100% { transform: translateY(0) } 25% { transform: translateY(-5%) } }
+  @keyframes npcstepr { 0%,100% { transform: translateY(0) } 75% { transform: translateY(-5%) } }
+  @keyframes npcbody { 0%,50%,100% { transform: translateY(0) } 25%,75% { transform: translateY(-2.5%) } }
+  @keyframes npchop { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-14%) } 70% { transform: translateY(0) } 85% { transform: translateY(-4%) } }
   .npc-fig { animation: npcbob 2.4s ease-in-out infinite; transform-origin: 43% 100% }
   .npc-fig.npc-patting { animation: npcpat .4s ease-in-out infinite }
+  .npc-fig.npc-hop { animation: npchop .7s ease-out 1 }
+  .npc-l { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; pointer-events: none }
+  .npc-head { transform-origin: 43% ${NECK * 100}%; animation: npchead 3.6s ease-in-out infinite }
+  .npc-nod .npc-head { animation: npcnod .9s ease-in-out 2 }
+  .npc-step .npc-legl { animation: npcstepl .6s ease-in-out 4 }
+  .npc-step .npc-legr { animation: npcstepr .6s ease-in-out 4 }
+  .npc-step .npc-torso, .npc-step .npc-head-wrap { animation: npcbody .6s ease-in-out 4 }
   .npc-bubble { transition: opacity .25s, transform .25s }
   `;
   document.head.appendChild(st);
@@ -52,8 +69,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
   const { map } = opts;
   const minZoom = opts.minZoom ?? 13;
   injectStyle();
-  // 先載入四個姿勢 換姿勢時不會閃
-  Object.values(SPRITE).forEach(src => { const im = new Image(); im.src = src; });
+  // 先載入會用到的姿勢圖 換姿勢時不會閃
+  for (const kind of Array.from(new Set(opts.npcs.map(n => n.kind)))) POSES.forEach(p => { const im = new Image(); im.src = spriteOf(p, kind); });
   const timers: number[] = [];
   const overlays: any[] = [];
 
@@ -63,7 +80,10 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     bubble: HTMLDivElement | null = null;
     fig: HTMLDivElement | null = null;
     img: HTMLImageElement | null = null;
+    layers: HTMLDivElement | null = null;
     poseTimer = 0;
+    idleTimer = 0;
+    current: Pose = 'idle';
     lineIdx = 0;
     open = false;
     constructor(npc: Npc) { super(); this.npc = npc; }
@@ -77,12 +97,22 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       div.innerHTML = `
         <div data-b class="npc-bubble" style="position:absolute;left:50%;bottom:${NPC_H + 6}px;transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;width:max-content;max-width:210px;background:#FFFDF8;border:1.5px solid #E8D4BC;border-radius:14px;padding:6px 10px;box-shadow:0 6px 16px rgba(94,60,29,.18);font:700 12px/1.45 system-ui,sans-serif;color:#42291C;text-align:left"></div>
         <div style="position:absolute;left:${FEET_X * NPC_W - 11}px;width:22px;bottom:-2px;height:5px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
-        <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))"><img data-i alt="" draggable="false" src="${SPRITE.idle}" style="width:100%;height:100%;object-fit:contain;object-position:bottom" /></div>
+        <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.2))">
+          <div data-l style="position:absolute;inset:0">
+            <img class="npc-l npc-legl" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="clip-path:inset(${LEG * 100}% ${100 - FEET_X * 100}% 0 0)" />
+            <img class="npc-l npc-legr" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="clip-path:inset(${LEG * 100}% 0 0 ${FEET_X * 100}%)" />
+            <img class="npc-l npc-torso" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="clip-path:inset(${(NECK - 0.04) * 100}% 0 ${100 - LEG * 100 - 1}% 0)" />
+            <div class="npc-l npc-head-wrap"><img class="npc-l npc-head" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="clip-path:inset(0 0 ${100 - NECK * 100}% 0)" /></div>
+          </div>
+          <img data-i class="npc-l" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="display:none" />
+        </div>
         <div style="position:absolute;left:50%;top:${NPC_H}px;transform:translateX(-50%);white-space:nowrap;font:800 9px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:2px 5px">${esc(n.tag || '合作店家')}</div>`;
       this.div = div;
       this.bubble = div.querySelector('[data-b]');
       this.fig = div.querySelector('[data-f]');
       this.img = div.querySelector('[data-i]');
+      this.layers = div.querySelector('[data-l]');
+      this.scheduleIdle();
       google.maps.OverlayView.preventMapHitsAndGesturesFrom(div);
       div.addEventListener('click', e => {
         e.stopPropagation();
@@ -101,7 +131,31 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.div.style.top = `${p.y}px`;
       this.div.style.display = (map.getZoom() || 15) >= minZoom ? '' : 'none';
     }
-    onRemove() { this.div?.remove(); this.div = null; }
+    onRemove() { window.clearTimeout(this.idleTimer); this.div?.remove(); this.div = null; }
+    // 站著沒事時的小動作：踏步 點頭 揮手 伸手 跳一下（每隻 4–9 秒一次）
+    scheduleIdle() {
+      window.clearTimeout(this.idleTimer);
+      this.idleTimer = window.setTimeout(() => {
+        const visible = this.div && this.div.style.display !== 'none' && !document.hidden;
+        if (visible && !this.open && this.current === 'idle') {
+          const r = Math.random();
+          if (r < 0.35) this.flag('npc-step', 2500);
+          else if (r < 0.55) this.flag('npc-nod', 1900);
+          else if (r < 0.75) this.pose('wave', 1400);
+          else if (r < 0.9) this.pose('guide', 1500);
+          else this.flag('npc-hop', 750);
+        }
+        this.scheduleIdle();
+      }, 4000 + Math.random() * 5000);
+    }
+    flag(cls: string, ms: number) {
+      const f = this.fig;
+      if (!f) return;
+      f.classList.remove(cls);
+      void f.offsetWidth;
+      f.classList.add(cls);
+      timers.push(window.setTimeout(() => f.classList.remove(cls), ms));
+    }
     say(text: string, ms = 3200) {
       if (!this.bubble || this.open) return;
       this.bubble.textContent = text;
@@ -121,7 +175,10 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     // 換姿勢 ms 之後回到站姿（0＝不回）
     pose(p: Pose, ms = 0) {
       if (!this.img) return;
-      this.img.src = SPRITE[p];
+      this.current = p;
+      // 站姿用拆層的（頭會晃 腳會踏步）其他姿勢整張圖
+      if (p === 'idle') { this.img.style.display = 'none'; if (this.layers) this.layers.style.display = ''; }
+      else { this.img.src = spriteOf(p, this.npc.kind); this.img.style.display = ''; if (this.layers) this.layers.style.display = 'none'; }
       this.fig?.classList.toggle('npc-patting', p === 'pat');
       window.clearTimeout(this.poseTimer);
       if (ms) this.poseTimer = window.setTimeout(() => this.pose(this.open ? 'guide' : 'idle'), ms);
@@ -184,7 +241,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       window.clearInterval(tick);
       timers.forEach(t => window.clearTimeout(t));
       window.removeEventListener(NPC_PAT_EVENT, onPat);
-      overlays.forEach(o => { window.clearTimeout(o.poseTimer); o.setMap(null); });
+      overlays.forEach(o => { window.clearTimeout(o.poseTimer); window.clearTimeout(o.idleTimer); o.setMap(null); });
     },
   };
 }

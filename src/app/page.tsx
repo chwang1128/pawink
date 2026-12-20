@@ -11,6 +11,7 @@ import {
 import { SERVICE_CATEGORIES, type ServiceCategoryKey } from '@/lib/service-categories';
 import type { GroundingResult } from '@/lib/grounding';
 import GroundedAnswer, { GroundingLoading, type ReportRow, type ArticleView } from '@/components/GroundedAnswer';
+import type { NpcKind } from '@/components/npcLayer';
 // 示範資料（比賽展示用 關掉 NEXT_PUBLIC_DEMO_DATA 就消失）
 import { DEMO_ON, demoStoresNear, demoBatch, demoArticlesFor, demoArticlesAbout, demoSponsors, demoStoreById, demoPhoto, isDemoId, type DemoStore, type DemoArticle } from '@/demo';
 import OwnerReports from '@/components/OwnerReports';
@@ -1081,6 +1082,13 @@ export default function FullMapAIPortal() {
     return list;
   }, [displayedStores]);
 
+  // 人偶圍裙顏色依店家類型
+  const npcKindOf = (cats: ServiceCategoryKey[]): NpcKind | undefined =>
+    cats.some(c => c === 'boarding' || c === 'daycare') ? 'boarding'
+      : cats.some(c => c === 'vet' || c === 'emergency_vet' || c === 'exotic_vet') ? 'vet'
+      : cats.includes('grooming') ? 'grooming'
+      : cats.includes('pet_friendly_dining') ? 'dining' : undefined;
+
   // 合作店家人偶（目前只有示範資料裡的合作店家）：點人偶看介紹 毛孩散步經過會被摸頭
   useEffect(() => {
     if (!mapReady || !DEMO_ON || !mapRef.current) return;
@@ -1090,7 +1098,7 @@ export default function FullMapAIPortal() {
       if (!alive || !mapRef.current) return;
       layer = createNpcLayer({
         map: mapRef.current,
-        npcs: demoSponsors().map(d => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng, lines: d.sponsor!.lines, promo: d.sponsor!.promo, tag: '合作店家・示範' })),
+        npcs: demoSponsors().map(d => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng, lines: d.sponsor!.lines, promo: d.sponsor!.promo, tag: '合作店家・示範', kind: npcKindOf(d.cats) })),
         onOpen: id => openStoreByIdRef.current(id),
       });
     });
