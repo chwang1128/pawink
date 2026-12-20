@@ -3,7 +3,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { 
   Quote, Sparkles, Send, MapPin, 
-  X, Coins, Star, RefreshCcw, Search, ChevronRight,
+  X, Coins, Star, RefreshCcw, Search, ChevronRight, ChevronLeft,
   Clock, Phone, Navigation, Map, MessageCircle, Globe, ChevronUp, ChevronDown,
   Edit3, Heart, AlertCircle, Pill, Syringe, Activity, ExternalLink, CheckCircle2, XCircle, FileText, LocateFixed, Mic
   , LogIn, LogOut, Maximize2, Minimize2
@@ -134,12 +134,13 @@ const SHOP_URL = process.env.NEXT_PUBLIC_SHOP_URL || '';
 const DEMO_AREA_NAME = { daan: '台北市大安區', hsinchu: '新竹市' } as const;
 
 // 快速分類：搜尋詞與 AI 對話共用同一套服務類別（src/lib/service-categories.ts）
-const QUICK_FILTERS: { icon: string; label: string; category: ServiceCategoryKey }[] = [
-  { icon: '🏥', label: '動物醫院', category: 'vet' },
-  { icon: '🏨', label: '寵物寄宿', category: 'boarding' },
-  { icon: '✂️', label: '美容洗澡', category: 'grooming' },
-  { icon: '☕', label: '友善餐廳', category: 'pet_friendly_dining' },
-  { icon: '🕊️', label: '寵物善終', category: 'memorial' },
+// 按鈕上用兩個字（full 給螢幕報讀和滑鼠提示）
+const QUICK_FILTERS: { icon: string; label: string; full: string; category: ServiceCategoryKey }[] = [
+  { icon: '🏥', label: '醫院', full: '動物醫院', category: 'vet' },
+  { icon: '🏨', label: '寄宿', full: '寵物寄宿', category: 'boarding' },
+  { icon: '✂️', label: '美容', full: '美容洗澡', category: 'grooming' },
+  { icon: '☕', label: '餐廳', full: '友善餐廳', category: 'pet_friendly_dining' },
+  { icon: '🕊️', label: '善終', full: '寵物善終', category: 'memorial' },
 ];
 
 // 卡片取搜尋點附近多遠的店：附近 3 公里；指定區域 5 公里；只給縣市時放寬到 15 公里
@@ -717,6 +718,11 @@ export default function FullMapAIPortal() {
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => { ro.disconnect(); el.removeEventListener('scroll', update); el.removeEventListener('wheel', onWheel); };
   }, []);
+  // 分類列兩側的箭頭：放不下時按一下往左或往右捲
+  const scrollChips = (dir: 1 | -1) => chipsRef.current?.scrollBy({
+    left: dir * 180,
+    behavior: typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
   const chipsMask = chipsFade.l || chipsFade.r
     ? `linear-gradient(to right, ${chipsFade.l ? 'transparent, black 40px' : 'black, black'}, ${chipsFade.r ? 'black calc(100% - 40px), transparent' : 'black'})`
     : undefined;
@@ -1539,6 +1545,8 @@ export default function FullMapAIPortal() {
       <header className="absolute top-3 left-3 right-3 md:top-5 md:left-5 md:right-5 z-20 flex justify-between items-start md:gap-6 pointer-events-none">
         <div className="flex flex-col space-y-3 md:space-y-0 shrink-0 md:contents">
           
+          {/* 品牌＋商城（商城外連到其他平台 固定放在標誌旁邊） */}
+          <div className="flex items-center gap-1.5 md:gap-2 self-start shrink-0">
           <div className={`${glassmorphism} px-2.5 md:px-4 py-2 md:py-2.5 rounded-[22px] flex items-center space-x-1.5 md:space-x-3 pointer-events-auto self-start shrink-0 border border-[#E8D4BC]`}>
             <div className="w-7 h-7 md:w-9 md:h-9 relative flex items-center justify-center shrink-0">
               <svg viewBox="0 0 100 90" className="w-full h-full text-[#814819]" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1555,9 +1563,32 @@ export default function FullMapAIPortal() {
               Pawink
             </span>
           </div>
+          {(() => {
+            const cls = `${glassmorphism} pointer-events-auto flex items-center justify-center gap-1 h-11 min-w-[44px] w-11 md:w-auto md:h-[52px] md:pl-2.5 md:pr-3.5 rounded-[18px] md:rounded-[22px] border border-[#E8D4BC] text-[15px] font-black text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all`;
+            const icon = <span aria-hidden="true" className="text-[20px] md:text-[22px] leading-none">🛍️</span>;
+            // 有網址才是外連 還沒設網址時是按鈕 點了提示即將開放
+            return SHOP_URL ? (
+              <a href={SHOP_URL} target="_blank" rel="noopener noreferrer" aria-label="商城（另開新分頁）" title="商城（另開新分頁）" className={cls}>
+                {icon}
+                <span className="hidden md:inline">商城</span>
+                <ExternalLink className="hidden md:block w-3.5 h-3.5 text-[#814819]" aria-hidden="true" />
+              </a>
+            ) : (
+              <button type="button" onClick={() => showNotice('商城即將開放')} aria-label="商城（即將開放）" title="商城（即將開放）" className={cls}>
+                {icon}
+                <span className="hidden md:inline">商城</span>
+              </button>
+            );
+          })()}
+          </div>
 
           {/* 找服務：分類按鈕放在同一條底座裡 放不下時在底座裡左右滑 */}
-          <nav aria-label="服務分類" className="hidden md:flex md:min-w-0 pointer-events-auto rounded-full bg-[#F3E3CF]/95 backdrop-blur-sm ring-1 ring-[#DCC3A5] shadow-[inset_0_2px_4px_rgb(112_68_30_/_10%),0_4px_12px_rgb(94_60_29_/_12%)] px-1 py-1">
+          <nav aria-label="服務分類" className="hidden md:flex md:items-center md:min-w-0 pointer-events-auto rounded-full bg-[#F3E3CF]/95 backdrop-blur-sm ring-1 ring-[#DCC3A5] shadow-[inset_0_2px_4px_rgb(112_68_30_/_10%),0_4px_12px_rgb(94_60_29_/_12%)] px-1 py-1">
+            {(chipsFade.l || chipsFade.r) && (
+              <button type="button" onClick={() => scrollChips(-1)} disabled={!chipsFade.l} aria-label="往左看更多分類" className="shrink-0 ml-0.5 w-8 h-8 rounded-full grid place-items-center bg-[#FFFDF8] ring-1 ring-[#DCC3A5] text-[#814819] shadow-clay-soft hover:bg-[#FFF5E6] active:translate-y-px disabled:opacity-0 disabled:pointer-events-none">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
             {/* 放不下時在底座裡左右滑（滑鼠滾輪也可以） 哪一邊還有按鈕就淡出提示 */}
             <div
               ref={chipsRef}
@@ -1567,26 +1598,20 @@ export default function FullMapAIPortal() {
               {QUICK_FILTERS.map(filter => (
                 <button
                   key={filter.label}
+                  title={filter.full}
                   onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
-                  className={`${glassmorphism} flex items-center gap-2 pl-2 pr-4 h-10 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
+                  className={`${glassmorphism} flex items-center gap-1.5 pl-2 pr-3.5 h-10 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
                 >
                   <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-8 h-8 object-contain" draggable={false} />
-                  <span>{filter.label}</span>
+                  <span>{filter.label}<span className="sr-only">（{filter.full}）</span></span>
                 </button>
               ))}
-              {/* 商城：外連到其他平台 */}
-              <a
-                href={SHOP_URL || undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={e => { if (!SHOP_URL) { e.preventDefault(); showNotice('商城即將開放'); } }}
-                className={`${glassmorphism} flex items-center gap-2 pl-2 pr-4 h-10 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
-              >
-                <span aria-hidden="true" className="w-8 h-8 grid place-items-center text-[22px]">🛍️</span>
-                <span>商城</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#814819]" aria-label="另開新分頁" />
-              </a>
             </div>
+            {(chipsFade.l || chipsFade.r) && (
+              <button type="button" onClick={() => scrollChips(1)} disabled={!chipsFade.r} aria-label="往右看更多分類" className="shrink-0 mr-0.5 w-8 h-8 rounded-full grid place-items-center bg-[#FFFDF8] ring-1 ring-[#DCC3A5] text-[#814819] shadow-clay-soft hover:bg-[#FFF5E6] active:translate-y-px disabled:opacity-0 disabled:pointer-events-none">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
           </nav>
         </div>
 
@@ -1687,18 +1712,9 @@ export default function FullMapAIPortal() {
               onClick={() => searchGooglePlaces(SERVICE_CATEGORIES[filter.category].query, showSearchHereBtn ? 'mapCenter' : 'gps', null, null, true, { category: filter.category })}
               className="shrink-0 flex items-center gap-1.5 bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-soft rounded-full pl-1.5 pr-3 h-10 text-[13px] font-bold text-[#42291C] active:translate-y-[2px] active:shadow-clay-pressed"
             >
-              <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-7 h-7 object-contain" draggable={false} />{filter.label}
+              <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-7 h-7 object-contain" draggable={false} />{filter.label}<span className="sr-only">（{filter.full}）</span>
             </button>
           ))}
-          <a
-            href={SHOP_URL || undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={e => { if (!SHOP_URL) { e.preventDefault(); showNotice('商城即將開放'); } }}
-            className="shrink-0 flex items-center gap-1.5 bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-soft rounded-full pl-1.5 pr-3 h-10 text-[13px] font-bold text-[#42291C] active:translate-y-[2px] active:shadow-clay-pressed"
-          >
-            <span aria-hidden="true" className="w-7 h-7 grid place-items-center text-[19px]">🛍️</span>商城<ExternalLink className="w-3 h-3 text-[#814819]" aria-label="另開新分頁" />
-          </a>
         </div>
       </nav>
 
