@@ -53,6 +53,7 @@ function diagOf(data: any) {
   const gm = c?.groundingMetadata;
   return {
     status: 'ok',
+    retried: !!data.__retried,
     finish: c?.finishReason ?? null,
     hasText: !!textOf(data),
     gm: gm ? Object.keys(gm) : null,
@@ -91,8 +92,18 @@ export async function POST(req: Request) {
   }
   const user = buildUserPrompt(r);
   const t0 = Date.now();
+  // 地圖這一路模型有時不呼叫工具就直接回答（沒有 groundingMetadata）：同樣的請求再試一次
+  const mapsOnce = async () => {
+    const sys = buildMapsSystem(r.features);
+    const first: any = await callGemini(apiKey, sys, user, { googleMaps: {} }, lat, lng);
+    if (first && !first.__error && !first?.candidates?.[0]?.groundingMetadata) {
+      const second: any = await callGemini(apiKey, sys, user, { googleMaps: {} }, lat, lng);
+      if (second && !second.__error) return { ...second, __retried: true };
+    }
+    return first;
+  };
   const [mapsData, searchData] = await Promise.all([
-    callGemini(apiKey, buildMapsSystem(r.features), user, { googleMaps: {} }, lat, lng),
+    mapsOnce(),
     callGemini(apiKey, buildSearchSystem(r.features), user, { googleSearch: {} }, lat, lng),
   ]);
   const result: GroundingResult = { maps: parseMaps(mapsData, r.features), search: parseSearch(searchData, r.features) };
