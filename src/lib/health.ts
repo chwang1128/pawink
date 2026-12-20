@@ -47,6 +47,26 @@ export function todayTW(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+// 年齡：依生日與台灣今天日期 過了生日那一天才算滿一個月（畫面和 AI 對話共用 兩邊才不會差一個月）
+export function petAge(birthday: unknown, today: string = todayTW()): { years: number; months: number } | null {
+  if (typeof birthday !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday > today) return null;
+  const [by, bm, bd] = birthday.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  let months = (ty - by) * 12 + (tm - bm) - (td < bd ? 1 : 0);
+  if (months < 0) months = 0;
+  return { years: Math.floor(months / 12), months: months % 12 };
+}
+
+// 給人看的年齡 例如「4 歲 10 個月」「7 個月」「3 歲」
+export function petAgeText(birthday: unknown, today: string = todayTW()): string {
+  if (!birthday) return '未知年齡';
+  if (typeof birthday === 'string' && birthday > today) return '尚未出生';
+  const a = petAge(birthday, today);
+  if (!a) return '未知年齡';
+  if (a.years === 0) return `${a.months} 個月`;
+  return `${a.years} 歲${a.months > 0 ? ` ${a.months} 個月` : ''}`;
+}
+
 export const parseInterval = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
   return Number.isInteger(n) && n >= 7 && n <= 1095 ? n : null;

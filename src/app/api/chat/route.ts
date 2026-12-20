@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { geocodeArea } from '@/lib/places';
 import { countyOfName, countyOfPoint } from '@/lib/tw-counties';
 import { townOfPoint } from '@/lib/tw-towns';
-import { healthContext, todayTW, cleanForPrompt } from '@/lib/health';
+import { healthContext, todayTW, cleanForPrompt, petAge } from '@/lib/health';
 import {
   SERVICE_CATEGORIES,
   SERVICE_CATEGORY_KEYS,
@@ -24,15 +24,7 @@ const AREA_QUESTION_MARK = '想以哪一區或哪個地標為中心';
 
 const CATEGORY_GUIDE = SERVICE_CATEGORY_KEYS.map(k => `${k}＝${SERVICE_CATEGORIES[k].label}`).join('、');
 
-// 依生日算出年齡（台灣今天日期）；生日沒填或格式不對時回傳 null
-function petAge(birthday: unknown, today: string): { years: number; months: number } | null {
-  if (typeof birthday !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday > today) return null;
-  const [by, bm, bd] = birthday.split('-').map(Number);
-  const [ty, tm, td] = today.split('-').map(Number);
-  let months = (ty - by) * 12 + (tm - bm) - (td < bd ? 1 : 0);
-  if (months < 0) months = 0;
-  return { years: Math.floor(months / 12), months: months % 12 };
-}
+// 年齡算法和畫面共用（src/lib/health.ts）
 const ageLine = (petProfile: any, today: string) => {
   const a = petAge(petProfile?.birthday, today);
   return a ? `${a.years} 歲 ${a.months} 個月（系統依生日算好）` : '生日未填，年齡不明';
