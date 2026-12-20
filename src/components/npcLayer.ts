@@ -74,7 +74,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     onAdd() {
       const n = this.npc;
       const div = document.createElement('div');
-      div.style.cssText = 'position:absolute;width:60px;height:80px;transform:translate(-50%,-100%);cursor:pointer;pointer-events:auto;z-index:5';
+      // 站在店家圖釘左邊一點 不擋住圖釘
+      div.style.cssText = 'position:absolute;width:60px;height:80px;transform:translate(calc(-50% - 30px),-100%);cursor:pointer;pointer-events:auto;z-index:5';
       div.setAttribute('role', 'button');
       div.setAttribute('aria-label', `${n.name} 的店員 點一下看店家介紹`);
       div.innerHTML = `
@@ -106,6 +107,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     say(text: string, ms = 3200) {
       if (!this.bubble || this.open) return;
       this.bubble.textContent = text;
+      if (this.div) this.div.style.zIndex = '20';
       this.bubble.style.opacity = '1';
       this.bubble.style.transform = 'translateX(-50%) translateY(0)';
       timers.push(window.setTimeout(() => { if (!this.open) this.hideBubble(); }, ms));
@@ -115,6 +117,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.bubble.style.opacity = '0';
       this.bubble.style.transform = 'translateX(-50%) translateY(4px)';
       this.bubble.style.pointerEvents = 'none';
+      if (this.div) this.div.style.zIndex = '5';
     }
     hide() { this.open = false; this.hideBubble(); }
     gesture(cls: 'npc-wave' | 'npc-pat', ms: number) {
@@ -136,6 +139,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       const n = this.npc;
       if (!this.bubble) return;
       this.open = true;
+      // 打開的介紹卡要蓋在其他人偶上面
+      if (this.div) this.div.style.zIndex = '60';
       this.bubble.innerHTML = `
         <div style="font-weight:900;font-size:13px;margin-bottom:2px">${esc(n.name)}</div>
         ${n.lines.map(l => `<div style="font-weight:600">${esc(l)}</div>`).join('')}
