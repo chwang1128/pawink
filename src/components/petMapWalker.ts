@@ -48,6 +48,7 @@ export function createWalker(opts: {
       div.setAttribute('role', 'button');
       div.setAttribute('aria-label', `${opts.name} 正在散步，點一下摸摸牠`);
       div.innerHTML = `
+        <div aria-hidden="true" style="position:absolute;inset:-6px"></div>
         <div style="position:absolute;left:6px;right:6px;bottom:-2px;height:6px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
         <img data-i alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 3px 3px rgba(0,0,0,.2))" />`;
       this.div = div;

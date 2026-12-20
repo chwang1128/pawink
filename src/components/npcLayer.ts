@@ -96,6 +96,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       div.setAttribute('aria-label', `${n.name} 的店員 點一下看店家介紹`);
       div.innerHTML = `
         <div data-b class="npc-bubble" style="position:absolute;left:50%;bottom:${NPC_H + 6}px;transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;width:max-content;max-width:210px;background:#FFFDF8;border:1.5px solid #E8D4BC;border-radius:14px;padding:6px 10px;box-shadow:0 6px 16px rgba(94,60,29,.18);font:700 12px/1.45 system-ui,sans-serif;color:#42291C;text-align:left"></div>
+        <div aria-hidden="true" style="position:absolute;inset:-6px -4px"></div>
         <div style="position:absolute;left:${FEET_X * NPC_W - 11}px;width:22px;bottom:-2px;height:5px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
         <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.2))">
           <div data-l style="position:absolute;inset:0">

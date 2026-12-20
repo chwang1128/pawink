@@ -25,7 +25,9 @@ def apron_mask(c):
         if part.sum() < 1000: continue
         cy, _ = ndi.center_of_mass(part)
         if 380 < cy < 650: keep |= part  # 圍裙本體與背帶（不含鞋底和手）
-    return keep
+    # 邊緣抗鋸齒的半透明混色像素也一起換 不然換色後會留一圈金邊
+    ring = ndi.binary_dilation(keep, iterations=2) & ~keep & (B > 22) & (c[..., 3] > 0.05)
+    return keep | ring
 
 def recolor(c, mask, hue, sat_mul):
     out = c.copy()
