@@ -93,11 +93,11 @@ export async function POST(req: Request) {
     return NextResponse.json(empty);
   }
   // 暫時：預覽版測試用 合併前移除
-  const exp = process.env.VERCEL_ENV === 'preview' && body?._exp ? { noFallback: !!body._exp.noFallback, model: typeof body._exp.model === 'string' ? body._exp.model.replace(/[^a-z0-9.\-]/g, '') : '' } : { noFallback: false, model: '' };
+  const exp = process.env.VERCEL_ENV === 'preview' && body?._exp ? { noFallback: !!body._exp.noFallback, plain: !!body._exp.plain, model: typeof body._exp.model === 'string' ? body._exp.model.replace(/[^a-z0-9.\-]/g, '') : '' } : { noFallback: false, plain: false, model: '' };
   const user = buildUserPrompt(r);
   const t0 = Date.now();
   const [mapsData, searchData] = await Promise.all([
-    callGemini(apiKey, buildMapsSystem(r.features, exp.noFallback), user, { googleMaps: {} }, lat, lng, exp.model || MODEL),
+    callGemini(apiKey, buildMapsSystem(r.features, exp.noFallback, exp.plain), user, { googleMaps: {} }, lat, lng, exp.model || MODEL),
     callGemini(apiKey, buildSearchSystem(r.features), user, { googleSearch: {} }, lat, lng),
   ]);
   const result: GroundingResult = { maps: parseMaps(mapsData, r.features), search: parseSearch(searchData, r.features) };
