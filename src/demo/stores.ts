@@ -31,7 +31,7 @@ const CENTER: Record<DemoArea, { lat: number; lng: number }> = {
 };
 
 // 位置用離區域中心的偏移（千分之一度，約 100 公尺）寫，方便調整
-function s(
+export function makeDemoStore(
   area: DemoArea, n: number, name: string, cats: ServiceCategoryKey[], primaryType: string,
   off: [number, number], hours: string, intro: string,
   reports: Record<string, [number, number]> = {}, lastAt = '2026-11-28', sponsor?: DemoSponsor,
@@ -46,6 +46,7 @@ function s(
   };
 }
 
+const s = makeDemoStore;
 const BOARD = 'pet_boarding_service';
 const VET = 'veterinary_care';
 const CARE = 'pet_care';

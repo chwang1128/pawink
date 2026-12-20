@@ -15,10 +15,12 @@ export interface DemoArticle {
   conds: string[];
 }
 
-const a = (n: number, area: DemoArea, cats: ServiceCategoryKey[], title: string, source: string, date: string, summary: string, stores: number[], conds: string[] = []): DemoArticle => ({
+export const makeDemoArticle = (n: number, area: DemoArea, cats: ServiceCategoryKey[], title: string, source: string, date: string, summary: string, stores: number[], conds: string[] = []): DemoArticle => ({
   id: `demo-art-${area}-${n}`, area, cats, title, source, date, summary,
   storeIds: stores.map(x => `demo-${area}-${String(x).padStart(2, '0')}`), conds,
 });
+
+const a = makeDemoArticle;
 
 export const DEMO_ARTICLES: DemoArticle[] = [
   // ===== 台北市大安區 =====

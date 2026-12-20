@@ -2,8 +2,14 @@
 import type { ServiceCategoryKey } from '@/lib/service-categories';
 import { questionsFor, type ReportKind } from '@/lib/report-questions';
 import { DEMO_ON, isDemoId } from './config';
-import { DEMO_STORES, type DemoStore } from './stores';
-import { DEMO_ARTICLES, type DemoArticle } from './articles';
+import { DEMO_STORES as STORES_1, type DemoStore } from './stores';
+import { DEMO_STORES_2 } from './stores2';
+import { DEMO_ARTICLES as ARTICLES_1, type DemoArticle } from './articles';
+import { DEMO_ARTICLES_2 } from './articles2';
+
+// 全部示範資料：第一批＋第二批（各區 60 家店 30 篇文章）
+const DEMO_STORES: DemoStore[] = [...STORES_1, ...DEMO_STORES_2];
+const DEMO_ARTICLES: DemoArticle[] = [...ARTICLES_1, ...DEMO_ARTICLES_2];
 
 export { DEMO_ON, isDemoId };
 export type { DemoStore, DemoArticle };
