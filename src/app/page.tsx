@@ -520,7 +520,7 @@ export default function FullMapAIPortal() {
 
   // grounding：AI 查證結果（Google 地圖／網路）。這類訊息只顯示，不送回給我們的 AI 當對話紀錄，
   // 避免把 Google 地圖內容拿去產生新內容（Google Maps Platform 條款 3.2.3(c)）
-  const [messages, setMessages] = useState<Array<{ sender: 'ai' | 'user'; text: string; grounding?: GroundingResult | 'loading'; gid?: number; demoArticles?: ArticleView[] }>>([
+  const [messages, setMessages] = useState<Array<{ sender: 'ai' | 'user'; text: string; grounding?: GroundingResult | 'loading'; gid?: number; demoArticles?: ArticleView[]; storeIds?: string[]; reportSnap?: { rows: ReportRow[]; note: string | null } }>>([
     // 開場只留一句，加上一排範例，小對話框不用捲動就看得完
     { sender: 'ai', text: `想幫 ${petProfile.name} 找什麼？` }
   ]);
@@ -1056,11 +1056,29 @@ export default function FullMapAIPortal() {
     if (!d) return;
     const from = userLocation || { lat: d.lat, lng: d.lng };
     const st = demoToStore(d, from.lat, from.lng);
+    // 有條件時順便帶上示範回報的逐條件結果（店家頁的「你的條件」）
+    if (wantedConds.length) {
+      const keys = wantedConds.map(questionOf).filter((k): k is string => !!k);
+      const rep = demoBatch([st.id], keys)[st.id] || {};
+      st.checks = Object.fromEntries(wantedConds.map(c => {
+        const r = rep[questionOf(c) || ''];
+        const status: CondStatus = !r || r.verdict === 'insufficient' ? 'unknown' : r.verdict;
+        return [c, { status, sources: r ? [{ kind: 'report' as const, label: `飼主回報：是 ${r.yes}・否 ${r.no}` }] : [] }];
+      }));
+    }
     allStoresRef.current = [...allStoresRef.current, st];
     setStores(prev => [...prev.filter(x => x.id !== st.id), st]);
     openDetailModal(st);
   };
   openStoreByIdRef.current = openStoreById;
+
+  // 毛孩散步會去的地方：卡片上的店＋合作店家人偶（同一家只放一次）
+  const companionStores = React.useMemo(() => {
+    const sponsors = demoSponsors();
+    const list: { lat: number; lng: number; name: string; npcId?: string }[] = displayedStores.map(st => ({ lat: st.lat, lng: st.lng, name: st.name, ...(st.sponsored ? { npcId: st.id } : {}) }));
+    for (const d of sponsors) if (!displayedStores.some(st => st.id === d.id)) list.push({ lat: d.lat, lng: d.lng, name: d.name, npcId: d.id });
+    return list;
+  }, [displayedStores]);
 
   // 合作店家人偶（目前只有示範資料裡的合作店家）：點人偶看介紹 毛孩散步經過會被摸頭
   useEffect(() => {
@@ -1129,12 +1147,13 @@ export default function FullMapAIPortal() {
       const data = await res.json();
       lastSearchRelaxedRef.current = data.relaxed === true;
       const googleStores: Store[] = (data.results || []).map((place: any) => placeToStore(place, searchLat, searchLng));
-      // 示範店家：同類別、範圍內的穿插進來（一家 Google 一家示範）
+      // 示範店家：同類別、範圍內的（近的先）每兩家 Google 穿插一家示範 不打亂 Google 的順序
       const demoStores = demoStoresNear({ lat: searchLat, lng: searchLng }, radiusKm, opts.category).map(d => demoToStore(d, searchLat, searchLng));
       const allFetchedStores: Store[] = [];
-      for (let i = 0; i < Math.max(googleStores.length, demoStores.length); i++) {
-        if (googleStores[i]) allFetchedStores.push(googleStores[i]);
-        if (demoStores[i]) allFetchedStores.push(demoStores[i]);
+      let gi = 0, di = 0;
+      while (gi < googleStores.length || di < demoStores.length) {
+        for (let k = 0; k < 2 && gi < googleStores.length; k++) allFetchedStores.push(googleStores[gi++]);
+        if (di < demoStores.length) allFetchedStores.push(demoStores[di++]);
       }
 
       setStores(allFetchedStores);
@@ -1258,12 +1277,13 @@ export default function FullMapAIPortal() {
           (async () => {
             if (keys.length) {
               try {
-                const realIds = latestStores.map((x: Store) => x.id).filter((id: string) => !isDemoId(id));
+                // 伺服器一次最多查 20 家：示範店家不送（在下面另外合併）
+                const realIds = latestStores.map((x: Store) => x.id).filter((id: string) => !isDemoId(id)).slice(0, 20);
                 const r = realIds.length ? await fetch('/api/place-reports/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placeIds: realIds, keys }) }) : null;
-                if (r?.ok) condEvidenceRef.current.reports = (await r.json()).results || {};
+                if (r?.ok) condEvidenceRef.current.reports = { ...((await r.json()).results || {}) };
               } catch {}
               // 示範店家的回報（示範資料）
-              Object.assign(condEvidenceRef.current.reports, demoBatch(latestStores.map((x: Store) => x.id), keys));
+              condEvidenceRef.current.reports = { ...(condEvidenceRef.current.reports || {}), ...demoBatch(latestStores.map((x: Store) => x.id), keys) };
             }
             setCheckPending(n => Math.max(0, n - 1));
             applyChecks(wants);
@@ -1309,7 +1329,7 @@ export default function FullMapAIPortal() {
     const keep = ok || arts.length > 0 || g.features.length > 0;
     const shown: GroundingResult = result && ok ? result : { maps: null, search: null };
     setMessages(prev => keep
-      ? prev.map(m => (m.gid === gid ? { ...m, grounding: shown, demoArticles: arts } : m))
+      ? prev.map(m => (m.gid === gid ? { ...m, grounding: shown, demoArticles: arts, storeIds: allStoresRef.current.map(st => st.id) } : m))
       : prev.filter(m => m.gid !== gid));
     // 手機版搜尋後對話框會收起：用 AI 按鈕旁的提醒泡泡告訴家長查證好了
     if (ok && window.innerWidth < 768) setAiPeek('🔍 AI 查證好了：Google 地圖評論與網路上的飼主分享，點這裡看');
@@ -1386,20 +1406,30 @@ export default function FullMapAIPortal() {
     });
   };
 
-  // 查證第二塊：目前卡片上各店的飼主回報（只列有回報的條件）
+  // 查證第二塊：這次搜尋的店家裡 有飼主回報的條件（只列有回報的）
+  // 回報都讀完（checkPending 歸零）就把結果存進那則訊息 之後換搜尋也不會改到舊的對話
   const lastGid = messages.reduce((g, m) => (m.gid && m.gid > g ? m.gid : g), 0);
-  const reportView: { rows: ReportRow[]; note: string | null } = (() => {
+  const reportViewFor = (ids: string[] | undefined): { rows: ReportRow[]; note: string | null } => {
     if (!wantedConds.length) return { rows: [], note: '這次沒有指定條件 點開店家可以看飼主回報' };
-    if (checkPending > 0 && displayedStores.every(st => !st.checks)) return { rows: [], note: '讀取飼主回報中…' };
-    const rows: ReportRow[] = displayedStores.map(st => ({
+    const idSet = new Set(ids || []);
+    const pool = [...displayedStores, ...stores].filter((st, i, arr) => idSet.has(st.id) && arr.findIndex(x => x.id === st.id) === i);
+    if (checkPending > 0 && pool.every(st => !st.checks)) return { rows: [], note: '讀取飼主回報中…' };
+    const rows: ReportRow[] = pool.map(st => ({
       id: st.id, name: st.name, demo: st.demo,
       chips: wantedConds.flatMap((c): ReportRow['chips'] => {
         const s = st.checks?.[c]?.status;
         return s === 'yes' ? [{ text: `✓ ${c}`, tone: 'yes' as const }] : s === 'no' ? [{ text: `✗ ${negOf(c)}`, tone: 'no' as const }] : s === 'mixed' ? [{ text: `⚠ ${c} 回報不一`, tone: 'mixed' as const }] : [];
       }),
-    })).filter(r => r.chips.length);
+    })).filter(r => r.chips.length).slice(0, 6);
     return { rows, note: `附近店家還沒有飼主回報 ${wantedConds.join('、')} 去過的話歡迎回報 +${POINTS_PER_REPORT}P` };
-  })();
+  };
+  const lastMsg = messages.find(m => m.gid === lastGid);
+  const liveReportView = lastMsg && !lastMsg.reportSnap ? reportViewFor(lastMsg.storeIds) : null;
+  useEffect(() => {
+    if (!lastMsg || lastMsg.reportSnap || !lastMsg.storeIds || checkPending > 0 || !liveReportView) return;
+    const snap = liveReportView;
+    setMessages(prev => prev.map(m => (m.gid === lastGid ? { ...m, reportSnap: snap } : m)));
+  }, [lastGid, lastMsg?.storeIds, checkPending, stores]);
 
   const openDetailModal = async (store: Store) => {
     setSelectedDetailStore(store);
@@ -1685,7 +1715,7 @@ export default function FullMapAIPortal() {
           onPoints={(p, pending) => { setCoins(p); setPendingCoins(pending); }}
           onLogin={() => signIn('google')}
           getMap={() => mapRef.current}
-          stores={[...displayedStores.map(st => ({ lat: st.lat, lng: st.lng, name: st.name })), ...demoSponsors().map(d => ({ lat: d.lat, lng: d.lng, name: d.name, npcId: d.id }))]}
+          stores={companionStores}
           walkHome={userLocation}
           onShop={tab => { setShopTab(tab); setShopOpen(true); }}
           refreshKey={petRefresh}
@@ -1782,8 +1812,8 @@ export default function FullMapAIPortal() {
                     {m.grounding === 'loading' ? <GroundingLoading /> : m.grounding ? (
                       <GroundedAnswer
                         result={m.grounding}
-                        reports={m.gid === lastGid ? reportView.rows : null}
-                        reportsNote={reportView.note}
+                        reports={(m.reportSnap || (m.gid === lastGid ? liveReportView : null))?.rows ?? null}
+                        reportsNote={(m.reportSnap || liveReportView)?.note}
                         articles={m.demoArticles}
                         onOpenStore={openStoreById}
                       />

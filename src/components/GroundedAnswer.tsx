@@ -143,7 +143,9 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
             </>
           )}
           {articles.length > 0 && (
-            <ul className={`space-y-2 ${search ? 'mt-3 pt-2 border-t border-dashed border-[#E8D4BC]' : ''}`}>
+            <>
+            <p className={`text-[10px] font-black text-[#814819] ${search ? 'mt-3 pt-2 border-t border-dashed border-[#E8D4BC]' : ''}`}>Pawink 示範文章（虛構資料 不是 Google 搜尋結果）</p>
+            <ul className="space-y-2 mt-1">
               {articles.map(a => (
                 <li key={a.id} className="text-[12px] leading-snug">
                   <p className="font-black text-[#42291C]">{a.title}<DemoTag /></p>
@@ -155,6 +157,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
                 </li>
               ))}
             </ul>
+            </>
           )}
         </Box>
       )}

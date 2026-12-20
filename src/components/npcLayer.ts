@@ -142,7 +142,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       // 打開的介紹卡要蓋在其他人偶上面
       if (this.div) this.div.style.zIndex = '60';
       this.bubble.innerHTML = `
-        <div style="font-weight:900;font-size:13px;margin-bottom:2px">${esc(n.name)}</div>
+        <div style="font-weight:900;font-size:13px;margin-bottom:2px">${esc(n.name)}${n.tag ? ` <span style="font-size:10px;color:#814819;background:#FFF4E0;border-radius:6px;padding:1px 5px">${esc(n.tag)}</span>` : ''}</div>
         ${n.lines.map(l => `<div style="font-weight:600">${esc(l)}</div>`).join('')}
         ${n.promo ? `<div style="margin-top:4px;color:#B4382B;font-weight:900">🎁 ${esc(n.promo)}</div>` : ''}
         <div style="display:flex;gap:6px;margin-top:6px">
@@ -171,6 +171,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     return overlays.filter(o => o.div && o.div.style.display !== 'none' && (!b || b.contains(new google.maps.LatLng(o.npc.lat, o.npc.lng))));
   };
   const tick = window.setInterval(() => {
+    if (document.hidden || (map.getZoom() || 0) < minZoom) return;
     const list = inView();
     if (list.length) list[Math.floor(Math.random() * list.length)].talk();
   }, 7000);
