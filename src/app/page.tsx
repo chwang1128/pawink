@@ -1776,7 +1776,7 @@ export default function FullMapAIPortal() {
       {/* 💻 電腦與手機共用對話視窗 */}
       {!isAiBoxMinimized && (
         <div className={`flex absolute bottom-[var(--kb,0px)] md:bottom-6 md:right-6 w-full ${isAiCompact ? 'md:w-[300px] lg:w-[320px]' : 'md:w-[340px] lg:w-[400px]'} z-[70] flex-col pointer-events-none animate-in slide-in-from-bottom-10`}>
-          <div className={`bg-[#FFFDF8] rounded-t-[32px] md:rounded-[36px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[306px]' : 'md:h-[560px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8D4BC] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
+          <div className={`bg-[#FFFDF8] rounded-t-[32px] md:rounded-[36px] shadow-clay-panel ring-2 ring-[#E8D4BC]/70 p-5 ${isAiCompact ? 'md:p-4' : 'md:p-6'} flex flex-col h-[55vh] h-[55dvh] max-h-[calc(var(--vvh,100dvh)-16px)] ${isAiCompact ? 'md:h-[440px]' : 'md:h-[620px]'} md:max-h-[calc(100dvh-184px)] ring-1 ring-[#E8D4BC] pointer-events-auto relative overflow-hidden transition-[height] duration-300`}>
             <div className="absolute top-0 left-0 right-0 h-40 bg-gradient-to-b from-[#F6B55F]/10 to-transparent pointer-events-none"></div>
             
             <div className="w-full flex justify-center pb-3 md:hidden" onClick={() => { setIsAiBoxMinimized(true); setHasOpenedAi(true); }}>
@@ -1811,10 +1811,10 @@ export default function FullMapAIPortal() {
               </div>
             </div>
             
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-4 py-2 pr-3 hide-scrollbar relative z-10">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 py-2 pr-3 hide-scrollbar relative z-10">
               {messages.map((m, idx) => (
                 <div key={idx} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`p-4 rounded-[20px] max-w-[88%] text-[14px] leading-relaxed shadow-sm ${
+                  <div className={`px-3.5 py-2.5 rounded-[18px] max-w-[90%] text-[12.5px] md:text-[12.5px] leading-relaxed shadow-sm ${
                     m.sender === 'user' 
                       ? 'bg-[#FFE6BB] text-[#42291C] rounded-tr-sm shadow-clay-bubble' 
                       : 'bg-white ring-1 ring-[#E8D4BC] text-[#42291C] rounded-tl-sm whitespace-pre-line font-medium shadow-clay-bubble'
@@ -2610,7 +2610,9 @@ export default function FullMapAIPortal() {
                     vaccineLastDate: taskDates.vaccine || tempProfile.vaccineLastDate,
                     checkupLastDate: taskDates.checkup || tempProfile.checkupLastDate,
                   }).map((h: HealthItem) => {
-                    const previewing = !!taskDates[h.key] && taskDates[h.key] !== ({ med: tempProfile.medLastDate, vaccine: tempProfile.vaccineLastDate, checkup: tempProfile.checkupLastDate } as Record<string, string>)[h.key];
+                    const savedLast = ({ med: tempProfile.medLastDate, vaccine: tempProfile.vaccineLastDate, checkup: tempProfile.checkupLastDate } as Record<string, string>)[h.key];
+                    const picked = taskDates[h.key];
+                    const previewing = !!picked && picked !== savedLast;
                     const tone = h.status === 'overdue' ? 'bg-[#FDECEA] text-[#B4382B] border-[#F3C1BA]'
                       : h.status === 'soon' ? 'bg-[#FFF4E0] text-[#A86412] border-[#F5D9A8]'
                       : h.status === 'ok' ? 'bg-[#EBF4EE] text-[#3B6E57] border-[#CDE3DC]'
@@ -2624,7 +2626,12 @@ export default function FullMapAIPortal() {
                           </p>
                         )}
                         {renderTaskRow(h.key)}
-                        {previewing && <p className="mt-1 text-[10px] font-black">↑ 依你選的日期試算 按「記錄完成」才會存起來</p>}
+                        {previewing && (
+                          <p className="mt-1 text-[10px] font-black">
+                            ↑ 依你選的日期試算 按「記錄完成」才會存起來
+                            {savedLast && picked! < savedLast ? '（比目前紀錄早 會更正上次日期 不發點）' : ''}
+                          </p>
+                        )}
                       </div>
                     );
                   })}

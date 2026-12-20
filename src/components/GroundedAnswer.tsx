@@ -16,7 +16,7 @@ function RichLine({ line }: { line: string }) {
 
 function GroundedText({ text }: { text: string }) {
   return (
-    <div className="text-[13px] leading-relaxed text-[#42291C] whitespace-pre-line">
+    <div className="text-[12px] leading-relaxed text-[#42291C] whitespace-pre-line">
       {text.split('\n').map((l, i) => (
         <div key={i}>
           <RichLine line={l} />
@@ -93,7 +93,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
             <GroundedText text={maps.text} />
             <ul className="mt-2 space-y-1">
               {maps.sources.slice(0, 6).map(s => (
-                <li key={s.uri} className="text-[12px] leading-snug">
+                <li key={s.uri} className="text-[11.5px] leading-snug">
                   <a href={s.uri} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ color: '#1F1F1F' }}>
                     {s.title}
                   </a>
@@ -103,7 +103,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
               ))}
             </ul>
           </>
-        ) : <p className="text-[12px] text-[#73533E]">這次沒有查到相關的 Google 地圖內容</p>}
+        ) : <p className="text-[11.5px] text-[#73533E]">這次沒有查到相關的 Google 地圖內容</p>}
       </Box>
 
       {reports && (
@@ -111,7 +111,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
           {reports.length ? (
             <ul className="space-y-1.5">
               {reports.map(r => (
-                <li key={r.id} className="text-[12px] leading-snug">
+                <li key={r.id} className="text-[11.5px] leading-snug">
                   {storeBtn(r.id, r.name, r.demo)}
                   <span className="inline-flex flex-wrap gap-1 ml-1.5 align-middle">
                     {r.chips.map((c, i) => <span key={i} className={`text-[10px] font-black rounded px-1 py-0.5 ${TONE[c.tone]}`}>{c.text}</span>)}
@@ -119,7 +119,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
                 </li>
               ))}
             </ul>
-          ) : <p className="text-[12px] text-[#73533E]">{reportsNote || '還沒有飼主回報'}</p>}
+          ) : <p className="text-[11.5px] text-[#73533E]">{reportsNote || '還沒有飼主回報'}</p>}
         </Box>
       )}
 
@@ -131,7 +131,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
               <GroundedText text={search.text} />
               <ul className="mt-2 space-y-1">
                 {search.sources.slice(0, 5).map(s => (
-                  <li key={s.uri} className="text-[12px] leading-snug truncate">
+                  <li key={s.uri} className="text-[11.5px] leading-snug truncate">
                     <a href={s.uri} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ color: '#1F1F1F' }}>
                       {s.title}
                     </a>
@@ -147,7 +147,7 @@ export default function GroundedAnswer({ result, reports, reportsNote, articles 
             <p className={`text-[10px] font-black text-[#814819] ${search ? 'mt-3 pt-2 border-t border-dashed border-[#E8D4BC]' : ''}`}>Pawink 示範文章（虛構資料 不是 Google 搜尋結果）</p>
             <ul className="space-y-2 mt-1">
               {articles.map(a => (
-                <li key={a.id} className="text-[12px] leading-snug">
+                <li key={a.id} className="text-[11.5px] leading-snug">
                   <p className="font-black text-[#42291C]">{a.title}<DemoTag /></p>
                   <p className="text-[10px] text-[#8A6A3E]">{a.source} · {a.date}</p>
                   <p className="text-[#42291C] mt-0.5">{a.summary}</p>

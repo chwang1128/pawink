@@ -53,7 +53,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   try {
     const pet = await prisma.pet.findFirst({
       where: { id: params.id, ownerId: userId },
-      include: { vaccines: { orderBy: { administeredAt: 'desc' }, take: 1 } },
+      include: { vaccines: { orderBy: { administeredAt: 'desc' }, take: 2 } },
     });
     if (!pet) return NextResponse.json({ error: '找不到這隻毛孩' }, { status: 404 });
 
@@ -76,8 +76,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         prisma.petWeightLog.create({ data: { petId: pet.id, weightKg: weightKg!, measuredAt: day } }),
       ]);
     } else {
-      const latest = pet.vaccines[0];
-      corrected = !!latest && day < latest.administeredAt;
+      const [latest, prev] = pet.vaccines;
+      // 只有日期落在「前一筆」和「最近一筆」之間才算更正最近一筆；比前一筆還早＝補記更早的劑次（幼犬多劑） 不動最近一筆
+      const earlier = !!latest && day < latest.administeredAt;
+      corrected = earlier && (!prev || day > prev.administeredAt);
+      stale = earlier && !corrected;
       const name = (typeof body?.vaccineName === 'string' && body.vaccineName.trim().slice(0, 50)) || latest?.vaccineName || '核心疫苗';
       if (corrected) {
         // 更正最近一筆的施打日期 不另外新增一筆
