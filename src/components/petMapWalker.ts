@@ -126,7 +126,7 @@ export function createWalker(opts: {
       if (npcs.length && Math.random() < 0.45) {
         // 去找合作店家的人偶：站在人偶右邊 讓牠摸頭
         atStop = npcs[Math.floor(Math.random() * npcs.length)];
-        target = { lat: atStop.lat, lng: atStop.lng + (6 * m) / (R * Math.cos((atStop.lat * Math.PI) / 180)) }; // 人偶畫在圖釘左邊 30px
+        target = { lat: atStop.lat, lng: atStop.lng + (22 * m) / (R * Math.cos((atStop.lat * Math.PI) / 180)) }; // 人偶站在圖釘左邊 彎腰的手剛好在毛孩頭上
       } else if (stops.length && Math.random() < 0.35) {
         atStop = stops[Math.floor(Math.random() * stops.length)];
         target = { lat: atStop.lat, lng: atStop.lng };

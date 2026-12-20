@@ -8,7 +8,6 @@ export interface Npc {
   lng: number;
   lines: string[]; // 輪流說的介紹
   promo?: string;
-  apron?: string; // 圍裙顏色（依店家類型）
   tag?: string; // 例如「合作店家・示範」
 }
 
@@ -18,24 +17,16 @@ export const NPC_PAT_EVENT = 'pawink:npc-pat';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
-// 店員人偶（原創的簡單黏土風造型）：右手可以揮手或摸頭
-function figure(apron: string) {
-  return `<svg viewBox="0 0 60 80" width="60" height="80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="overflow:visible">
-  <ellipse cx="30" cy="77" rx="15" ry="3" fill="#38312D" fill-opacity=".18"/>
-  <rect x="20" y="58" width="8" height="17" rx="4" fill="#5A3417"/><rect x="32" y="58" width="8" height="17" rx="4" fill="#5A3417"/>
-  <path d="M16 40 Q16 30 30 30 Q44 30 44 40 L44 62 Q44 66 40 66 L20 66 Q16 66 16 62 Z" fill="#FFF7EC" stroke="#E8D4BC" stroke-width="1.5"/>
-  <path d="M21 40 L39 40 L40 64 L20 64 Z" fill="${apron}"/>
-  <path d="M24 40 L22 33 M36 40 L38 33" stroke="${apron}" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="30" cy="51" r="3.2" fill="#FFFDF8" fill-opacity=".85"/><path d="M28.6 50.6 a1 1 0 0 1 2.8 0 l-1.4 1.8 z" fill="${apron}"/>
-  <g class="npc-arm-l"><rect x="10" y="38" width="7" height="18" rx="3.5" fill="#FFF7EC" stroke="#E8D4BC" stroke-width="1.2"/><circle cx="13.5" cy="57" r="3.6" fill="#F6D2B5"/></g>
-  <g class="npc-arm"><rect x="43" y="38" width="7" height="18" rx="3.5" fill="#FFF7EC" stroke="#E8D4BC" stroke-width="1.2"/><circle cx="46.5" cy="57" r="3.6" fill="#F6D2B5"/></g>
-  <circle cx="30" cy="20" r="13" fill="#F6D2B5" stroke="#E4B896" stroke-width="1.2"/>
-  <path d="M17 19 Q17 6 30 6 Q43 6 43 19 Q38 12 30 13 Q22 12 17 19 Z" fill="#6B4226"/>
-  <circle cx="25" cy="21" r="1.7" fill="#42291C"/><circle cx="35" cy="21" r="1.7" fill="#42291C"/>
-  <path d="M26.5 26 Q30 28.5 33.5 26" stroke="#42291C" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-  <ellipse cx="21.5" cy="25" rx="2.4" ry="1.4" fill="#F4A18F" fill-opacity=".6"/><ellipse cx="38.5" cy="25" rx="2.4" ry="1.4" fill="#F4A18F" fill-opacity=".6"/>
-</svg>`;
-}
+// 店員人偶圖：ChatGPT 依小黃的黏土風格生成（art/npc）四個姿勢 腳底對齊
+const SPRITE = {
+  idle: '/pet/npc/clerk_idle.webp',
+  wave: '/pet/npc/clerk_wave.webp',
+  guide: '/pet/npc/clerk_guide.webp', // 打開介紹卡時：伸手介紹
+  pat: '/pet/npc/clerk_pat.webp', // 彎腰摸毛孩的頭
+} as const;
+type Pose = keyof typeof SPRITE;
+// 圖裡腳底中心在寬度的 43% 位置
+const FEET_X = 0.43;
 
 let styled = false;
 function injectStyle() {
@@ -44,12 +35,9 @@ function injectStyle() {
   const st = document.createElement('style');
   st.textContent = `
   @keyframes npcbob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
-  @keyframes npcwave { 0%,100% { transform: rotate(-150deg) } 50% { transform: rotate(-120deg) } }
-  @keyframes npcpat { 0%,100% { transform: rotate(-62deg) } 50% { transform: rotate(-78deg) } }
-  .npc-fig { animation: npcbob 2.4s ease-in-out infinite }
-  .npc-arm { transform-origin: 46.5px 40px; transform-box: view-box }
-  .npc-wave .npc-arm { animation: npcwave .5s ease-in-out 3 }
-  .npc-pat .npc-arm { animation: npcpat .35s ease-in-out 6 }
+  @keyframes npcpat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(2px) } }
+  .npc-fig { animation: npcbob 2.4s ease-in-out infinite; transform-origin: 43% 100% }
+  .npc-fig.npc-patting { animation: npcpat .4s ease-in-out infinite }
   .npc-bubble { transition: opacity .25s, transform .25s }
   `;
   document.head.appendChild(st);
@@ -60,6 +48,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
   const { map } = opts;
   const minZoom = opts.minZoom ?? 13;
   injectStyle();
+  // 先載入四個姿勢 換姿勢時不會閃
+  Object.values(SPRITE).forEach(src => { const im = new Image(); im.src = src; });
   const timers: number[] = [];
   const overlays: any[] = [];
 
@@ -68,6 +58,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     div: HTMLDivElement | null = null;
     bubble: HTMLDivElement | null = null;
     fig: HTMLDivElement | null = null;
+    img: HTMLImageElement | null = null;
+    poseTimer = 0;
     lineIdx = 0;
     open = false;
     constructor(npc: Npc) { super(); this.npc = npc; }
@@ -75,16 +67,18 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       const n = this.npc;
       const div = document.createElement('div');
       // 站在店家圖釘左邊一點 不擋住圖釘
-      div.style.cssText = 'position:absolute;width:60px;height:80px;transform:translate(calc(-50% - 30px),-100%);cursor:pointer;pointer-events:auto;z-index:5';
+      div.style.cssText = `position:absolute;width:60px;height:80px;transform:translate(calc(-${FEET_X * 100}% - 30px),-100%);cursor:pointer;pointer-events:auto;z-index:5`;
       div.setAttribute('role', 'button');
       div.setAttribute('aria-label', `${n.name} 的店員 點一下看店家介紹`);
       div.innerHTML = `
         <div data-b class="npc-bubble" style="position:absolute;left:50%;bottom:86px;transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;width:max-content;max-width:210px;background:#FFFDF8;border:1.5px solid #E8D4BC;border-radius:14px;padding:6px 10px;box-shadow:0 6px 16px rgba(94,60,29,.18);font:700 12px/1.45 system-ui,sans-serif;color:#42291C;text-align:left"></div>
-        <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))">${figure(n.apron || '#F6B55F')}</div>
+        <div style="position:absolute;left:${FEET_X * 60 - 15}px;width:30px;bottom:-3px;height:7px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
+        <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))"><img data-i alt="" draggable="false" src="${SPRITE.idle}" style="width:100%;height:100%;object-fit:contain;object-position:bottom" /></div>
         <div style="position:absolute;left:50%;top:80px;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:3px 6px">${esc(n.tag || '合作店家')}</div>`;
       this.div = div;
       this.bubble = div.querySelector('[data-b]');
       this.fig = div.querySelector('[data-f]');
+      this.img = div.querySelector('[data-i]');
       google.maps.OverlayView.preventMapHitsAndGesturesFrom(div);
       div.addEventListener('click', e => {
         e.stopPropagation();
@@ -119,21 +113,21 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.bubble.style.pointerEvents = 'none';
       if (this.div) this.div.style.zIndex = '5';
     }
-    hide() { this.open = false; this.hideBubble(); }
-    gesture(cls: 'npc-wave' | 'npc-pat', ms: number) {
-      const f = this.fig;
-      if (!f) return;
-      f.classList.remove('npc-wave', 'npc-pat');
-      void f.offsetWidth;
-      f.classList.add(cls);
-      timers.push(window.setTimeout(() => f.classList.remove(cls), ms));
+    hide() { this.open = false; this.hideBubble(); this.pose('idle'); }
+    // 換姿勢 ms 之後回到站姿（0＝不回）
+    pose(p: Pose, ms = 0) {
+      if (!this.img) return;
+      this.img.src = SPRITE[p];
+      this.fig?.classList.toggle('npc-patting', p === 'pat');
+      window.clearTimeout(this.poseTimer);
+      if (ms) this.poseTimer = window.setTimeout(() => this.pose(this.open ? 'guide' : 'idle'), ms);
     }
     // 輪流說介紹 順便揮手
     talk() {
       const n = this.npc;
-      if (!n.lines.length) return;
+      if (!n.lines.length || this.open) return;
       this.say(n.lines[this.lineIdx++ % n.lines.length]);
-      this.gesture('npc-wave', 1500);
+      this.pose('wave', 1800);
     }
     showCard() {
       const n = this.npc;
@@ -152,10 +146,10 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.bubble.style.opacity = '1';
       this.bubble.style.transform = 'translateX(-50%) translateY(0)';
       this.bubble.style.pointerEvents = 'auto';
-      this.gesture('npc-wave', 1500);
+      this.pose('guide');
     }
     pat() {
-      this.gesture('npc-pat', 2200);
+      this.pose('pat', 2600);
       this.say('好乖好乖～摸摸頭', 2400);
     }
   }
@@ -186,7 +180,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       window.clearInterval(tick);
       timers.forEach(t => window.clearTimeout(t));
       window.removeEventListener(NPC_PAT_EVENT, onPat);
-      overlays.forEach(o => o.setMap(null));
+      overlays.forEach(o => { window.clearTimeout(o.poseTimer); o.setMap(null); });
     },
   };
 }

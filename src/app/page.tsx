@@ -1086,12 +1086,11 @@ export default function FullMapAIPortal() {
     if (!mapReady || !DEMO_ON || !mapRef.current) return;
     let alive = true;
     let layer: { destroy(): void } | null = null;
-    const APRON: Record<string, string> = { boarding: '#F6B55F', vet: '#7FB89B', grooming: '#8FB3D9', pet_friendly_dining: '#E59A7A' };
     import('@/components/npcLayer').then(({ createNpcLayer }) => {
       if (!alive || !mapRef.current) return;
       layer = createNpcLayer({
         map: mapRef.current,
-        npcs: demoSponsors().map(d => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng, lines: d.sponsor!.lines, promo: d.sponsor!.promo, apron: APRON[d.cats[0]] || '#F6B55F', tag: '合作店家・示範' })),
+        npcs: demoSponsors().map(d => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng, lines: d.sponsor!.lines, promo: d.sponsor!.promo, tag: '合作店家・示範' })),
         onOpen: id => openStoreByIdRef.current(id),
       });
     });
