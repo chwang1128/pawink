@@ -1054,7 +1054,8 @@ export default function FullMapAIPortal() {
     if (found) { openDetailModal(found); return; }
     const d = demoStoreById(id);
     if (!d) return;
-    const from = userLocation || { lat: d.lat, lng: d.lng };
+    const c = mapRef.current?.getCenter?.();
+    const from = userLocation || (c ? { lat: c.lat(), lng: c.lng() } : { lat: d.lat, lng: d.lng });
     const st = demoToStore(d, from.lat, from.lng);
     // 有條件時順便帶上示範回報的逐條件結果（店家頁的「你的條件」）
     if (wantedConds.length) {
