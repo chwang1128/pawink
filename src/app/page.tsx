@@ -1787,8 +1787,9 @@ export default function FullMapAIPortal() {
                 const ok = displayedStores.filter(st => wantedConds.every(c => st.checks?.[c]?.status === 'yes')).length;
                 const parts = [ai > 0 ? `AI 回答提到 ${ai} 家` : '', ok > 0 ? `飼主回報符合 ${ok} 家` : ''].filter(Boolean);
                 return parts.length
-                  ? <><b className="font-black">{parts.join('・')}</b>（{wantedConds.join('＋')}）・共 {displayedStores.length} 家</>
-                  : <>依你的條件（{wantedConds.join('＋')}）整理・共 {displayedStores.length} 家</>;
+                  // 條件不接在數字後面：AI 提到的店不一定符合條件（AI 會寫沒提到）
+                  ? <><b className="font-black">{parts.join('・')}</b>・條件：{wantedConds.join('＋')}・共 {displayedStores.length} 家</>
+                  : <>條件：{wantedConds.join('＋')}・共 {displayedStores.length} 家</>;
               })()}
             </span>
             {checkPending > 0 && <span className="shrink-0 text-[#73533E]">查證中…</span>}
@@ -1844,12 +1845,11 @@ export default function FullMapAIPortal() {
                 {wantedConds.length > 0 && (() => {
                   const reported = wantedConds.filter(c => { const st = store.checks?.[c]?.status; return st === 'yes' || st === 'no' || st === 'mixed'; });
                   if (!reported.length) {
-                    if (checkPending > 0 && !store.checks) return <p className="mt-0.5 text-[10px] font-bold text-[#73533E]">讀取飼主回報中…</p>;
+                    if (checkPending > 0 && wantedConds.some(c => !store.checks?.[c])) return <p className="mt-0.5 text-[10px] font-bold text-[#73533E]">讀取飼主回報中…</p>;
                     return (
                       <button
                         type="button"
                         onClick={e => { e.stopPropagation(); openReportForm(store); }}
-                        onKeyDown={e => e.stopPropagation()}
                         className="mt-0.5 max-w-full truncate text-left text-[10px] md:text-[11px] font-black text-[#814819] underline decoration-dotted underline-offset-2 hover:text-[#5E3714]"
                       >
                         還沒有飼主回報 · 你去過嗎？回報 +{POINTS_PER_REPORT}P

@@ -99,5 +99,6 @@ export async function POST(req: Request) {
   // 診斷：只回狀態與數量 不含生成文字（查哪一路沒有結果時用）
   const diag = { maps: diagOf(mapsData), search: diagOf(searchData) };
   console.info('[api/grounding]', JSON.stringify({ ms: Date.now() - t0, maps: !!result.maps, search: !!result.search, features: r.features.length, diag }));
-  return NextResponse.json({ ...result, diag });
+  // 正式站不回傳診斷 只記在伺服器紀錄
+  return NextResponse.json(process.env.VERCEL_ENV === 'production' ? result : { ...result, diag });
 }
