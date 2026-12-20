@@ -53,8 +53,13 @@ function diagOf(data: any) {
   const gm = c?.groundingMetadata;
   return {
     status: 'ok',
+    model: MODEL,
     finish: c?.finishReason ?? null,
     hasText: !!textOf(data),
+    gm: gm ? Object.keys(gm) : null,
+    queries: (gm?.webSearchQueries || gm?.retrievalQueries || []).length,
+    // 暫時：只在預覽版查原因用 合併前移除
+    head: process.env.VERCEL_ENV === 'preview' ? textOf(data).slice(0, 60) : undefined,
     chunks: Array.isArray(gm?.groundingChunks) ? gm.groundingChunks.length : 0,
     supports: Array.isArray(gm?.groundingSupports) ? gm.groundingSupports.length : 0,
   };
