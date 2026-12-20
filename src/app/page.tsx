@@ -444,8 +444,10 @@ export default function FullMapAIPortal() {
       setPetProfile(pick);
       if (j.tasks) setHealthTasks(j.tasks);
       if (task === 'weight') setWeightInput('');
+      setTaskDates(d => { const n = { ...d }; delete n[task]; return n; });
       const label = { med: '驅蟲', vaccine: '疫苗', checkup: '年度健檢', weight: '體重' }[task];
       if (j.earned > 0) { showNotice(`已記錄${label}`); refreshPoints(); }
+      else if (j.corrected) showNotice(`已把上次${label}日期改成 ${String(date).replace(/-/g, '/')} 下次日期也跟著更新（更正日期不發點）`);
       else if (j.stale) showNotice(`已補記${label} 比現有紀錄舊 所以不更新下次日期 也不發點`);
       else showNotice(`已記錄${label}（這個週期的點數已經領過了）`);
     } catch {
@@ -2601,7 +2603,14 @@ export default function FullMapAIPortal() {
                 {/* 健康提醒：依目前填的日期與週期即時算出下次到期日 */}
                 <div className="rounded-2xl border border-[#E8D4BC] bg-white p-3 space-y-2" aria-live="polite">
                   <p className="text-xs font-black text-[#42291C]">健康提醒</p>
-                  {healthSchedule(tempProfile).map((h: HealthItem) => {
+                  {healthSchedule({
+                    // 打卡列選了日期：馬上用那個日期試算下次日期和剩幾天（按記錄完成才會存）
+                    ...tempProfile,
+                    medLastDate: taskDates.med || tempProfile.medLastDate,
+                    vaccineLastDate: taskDates.vaccine || tempProfile.vaccineLastDate,
+                    checkupLastDate: taskDates.checkup || tempProfile.checkupLastDate,
+                  }).map((h: HealthItem) => {
+                    const previewing = !!taskDates[h.key] && taskDates[h.key] !== ({ med: tempProfile.medLastDate, vaccine: tempProfile.vaccineLastDate, checkup: tempProfile.checkupLastDate } as Record<string, string>)[h.key];
                     const tone = h.status === 'overdue' ? 'bg-[#FDECEA] text-[#B4382B] border-[#F3C1BA]'
                       : h.status === 'soon' ? 'bg-[#FFF4E0] text-[#A86412] border-[#F5D9A8]'
                       : h.status === 'ok' ? 'bg-[#EBF4EE] text-[#3B6E57] border-[#CDE3DC]'
@@ -2615,6 +2624,7 @@ export default function FullMapAIPortal() {
                           </p>
                         )}
                         {renderTaskRow(h.key)}
+                        {previewing && <p className="mt-1 text-[10px] font-black">↑ 依你選的日期試算 按「記錄完成」才會存起來</p>}
                       </div>
                     );
                   })}
