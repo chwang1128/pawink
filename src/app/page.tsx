@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import { SERVICE_CATEGORIES, type ServiceCategoryKey } from '@/lib/service-categories';
 import type { GroundingResult } from '@/lib/grounding';
-import GroundedAnswer, { GroundingLoading } from '@/components/GroundedAnswer';
+import GroundedAnswer, { GroundingLoading, type ReportRow, type ArticleView } from '@/components/GroundedAnswer';
+// 示範資料（比賽展示用 關掉 NEXT_PUBLIC_DEMO_DATA 就消失）
+import { DEMO_ON, demoStoresNear, demoBatch, demoArticlesFor, demoArticlesAbout, demoSponsors, demoStoreById, demoPhoto, isDemoId, type DemoStore, type DemoArticle } from '@/demo';
 import OwnerReports from '@/components/OwnerReports';
 import dynamic from 'next/dynamic';
 
@@ -120,7 +122,15 @@ interface Store {
   checks?: Record<string, CondEvidence>;
   // 點開店家時才向 Google 取得
   details?: StoreDetails;
+  // 示範店家（虛構）與合作店家（地圖上有人偶）
+  demo?: boolean;
+  sponsored?: boolean;
+  intro?: string;
 }
+
+// 商城：外連到其他平台的商城（網址在 Vercel 環境變數 NEXT_PUBLIC_SHOP_URL 設定）
+const SHOP_URL = process.env.NEXT_PUBLIC_SHOP_URL || '';
+const DEMO_AREA_NAME = { daan: '台北市大安區', hsinchu: '新竹市' } as const;
 
 // 快速分類：搜尋詞與 AI 對話共用同一套服務類別（src/lib/service-categories.ts）
 const QUICK_FILTERS: { icon: string; label: string; category: ServiceCategoryKey }[] = [
@@ -510,7 +520,7 @@ export default function FullMapAIPortal() {
 
   // grounding：AI 查證結果（Google 地圖／網路）。這類訊息只顯示，不送回給我們的 AI 當對話紀錄，
   // 避免把 Google 地圖內容拿去產生新內容（Google Maps Platform 條款 3.2.3(c)）
-  const [messages, setMessages] = useState<Array<{ sender: 'ai' | 'user'; text: string; grounding?: GroundingResult | 'loading'; gid?: number }>>([
+  const [messages, setMessages] = useState<Array<{ sender: 'ai' | 'user'; text: string; grounding?: GroundingResult | 'loading'; gid?: number; demoArticles?: ArticleView[] }>>([
     // 開場只留一句，加上一排範例，小對話框不用捲動就看得完
     { sender: 'ai', text: `想幫 ${petProfile.name} 找什麼？` }
   ]);
@@ -713,6 +723,8 @@ export default function FullMapAIPortal() {
   
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
+  const [mapReady, setMapReady] = useState(false);
+  const openStoreByIdRef = useRef<(id: string) => void>(() => {});
   const userMarkerRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -775,6 +787,7 @@ export default function FullMapAIPortal() {
       });
 
       mapRef.current = map;
+      setMapReady(true);
 
       map.addListener('dragend', () => { setShowSearchHereBtn(true); anchorRef.current = 'map'; });
       map.addListener('zoom_changed', () => setShowSearchHereBtn(true));
@@ -1017,6 +1030,55 @@ export default function FullMapAIPortal() {
     };
   };
 
+  // 示範店家 → 地圖上的店家（沒有 Google 資料：照片用類別圖 詳細資料直接帶上）
+  const demoToStore = (d: DemoStore, fromLat: number, fromLng: number): Store => {
+    const distanceKm = calculateDistance(fromLat, fromLng, d.lat, d.lng);
+    const nearMe = !!userLocation && calculateDistance(userLocation.lat, userLocation.lng, fromLat, fromLng) < 5;
+    const shownKm = nearMe ? calculateDistance(userLocation!.lat, userLocation!.lng, d.lat, d.lng) : distanceKm;
+    return {
+      id: d.id, name: d.name, lat: d.lat, lng: d.lng, rating: null, reviewsCount: null,
+      address: `${DEMO_AREA_NAME[d.area]}（示範店家 非真實地址）`,
+      photoUrl: demoPhoto(d), photoAttributions: [], detailsToken: '', primaryType: d.primaryType,
+      distanceKm, distanceText: shownKm < 1 ? `${Math.round(shownKm * 1000)}m` : `${shownKm.toFixed(1)}km`,
+      demo: true, sponsored: !!d.sponsor, intro: d.intro,
+      details: { phone: null, website: null, googleMapsUri: null, openNow: null, weekdayHours: Array(7).fill(d.hours), editorialSummary: d.intro, reviews: [] },
+    };
+  };
+  const toArticleView = (a: DemoArticle): ArticleView => ({
+    id: a.id, title: a.title, source: a.source, date: a.date, summary: a.summary,
+    stores: a.storeIds.map(id => ({ id, name: demoStoreById(id)?.name || '' })).filter(x => x.name),
+  });
+  // 對話或文章裡點店名：在目前的店家裡找 找不到的示範店家就補上
+  const openStoreById = (id: string) => {
+    const found = allStoresRef.current.find(st => st.id === id) || displayedStores.find(st => st.id === id);
+    if (found) { openDetailModal(found); return; }
+    const d = demoStoreById(id);
+    if (!d) return;
+    const from = userLocation || { lat: d.lat, lng: d.lng };
+    const st = demoToStore(d, from.lat, from.lng);
+    allStoresRef.current = [...allStoresRef.current, st];
+    setStores(prev => [...prev.filter(x => x.id !== st.id), st]);
+    openDetailModal(st);
+  };
+  openStoreByIdRef.current = openStoreById;
+
+  // 合作店家人偶（目前只有示範資料裡的合作店家）：點人偶看介紹 毛孩散步經過會被摸頭
+  useEffect(() => {
+    if (!mapReady || !DEMO_ON || !mapRef.current) return;
+    let alive = true;
+    let layer: { destroy(): void } | null = null;
+    const APRON: Record<string, string> = { boarding: '#F6B55F', vet: '#7FB89B', grooming: '#8FB3D9', pet_friendly_dining: '#E59A7A' };
+    import('@/components/npcLayer').then(({ createNpcLayer }) => {
+      if (!alive || !mapRef.current) return;
+      layer = createNpcLayer({
+        map: mapRef.current,
+        npcs: demoSponsors().map(d => ({ id: d.id, name: d.name, lat: d.lat, lng: d.lng, lines: d.sponsor!.lines, promo: d.sponsor!.promo, apron: APRON[d.cats[0]] || '#F6B55F', tag: '合作店家・示範' })),
+        onOpen: id => openStoreByIdRef.current(id),
+      });
+    });
+    return () => { alive = false; layer?.destroy(); };
+  }, [mapReady]);
+
   const searchGooglePlaces = async (
     keyword: string, 
     searchType: 'gps' | 'mapCenter' = 'gps',
@@ -1066,7 +1128,14 @@ export default function FullMapAIPortal() {
 
       const data = await res.json();
       lastSearchRelaxedRef.current = data.relaxed === true;
-      const allFetchedStores: Store[] = (data.results || []).map((place: any) => placeToStore(place, searchLat, searchLng));
+      const googleStores: Store[] = (data.results || []).map((place: any) => placeToStore(place, searchLat, searchLng));
+      // 示範店家：同類別、範圍內的穿插進來（一家 Google 一家示範）
+      const demoStores = demoStoresNear({ lat: searchLat, lng: searchLng }, radiusKm, opts.category).map(d => demoToStore(d, searchLat, searchLng));
+      const allFetchedStores: Store[] = [];
+      for (let i = 0; i < Math.max(googleStores.length, demoStores.length); i++) {
+        if (googleStores[i]) allFetchedStores.push(googleStores[i]);
+        if (demoStores[i]) allFetchedStores.push(demoStores[i]);
+      }
 
       setStores(allFetchedStores);
       allStoresRef.current = allFetchedStores;
@@ -1189,9 +1258,12 @@ export default function FullMapAIPortal() {
           (async () => {
             if (keys.length) {
               try {
-                const r = await fetch('/api/place-reports/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placeIds: latestStores.map((x: Store) => x.id), keys }) });
-                if (r.ok) condEvidenceRef.current.reports = (await r.json()).results || {};
+                const realIds = latestStores.map((x: Store) => x.id).filter((id: string) => !isDemoId(id));
+                const r = realIds.length ? await fetch('/api/place-reports/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placeIds: realIds, keys }) }) : null;
+                if (r?.ok) condEvidenceRef.current.reports = (await r.json()).results || {};
               } catch {}
+              // 示範店家的回報（示範資料）
+              Object.assign(condEvidenceRef.current.reports, demoBatch(latestStores.map((x: Store) => x.id), keys));
             }
             setCheckPending(n => Math.max(0, n - 1));
             applyChecks(wants);
@@ -1205,7 +1277,7 @@ export default function FullMapAIPortal() {
           // 沒講地點時 area 為 null：伺服器以目前位置查出所在的「縣市＋區」
           const area = chatData.grounding.area;
           const radiusKm = Math.max(5, Math.min(SCOPE_RADIUS_KM[(chatData.scope || 'near') as SearchScope] * 2, 15));
-          void runGrounding(text, { ...chatData.grounding, area, radiusKm }, gLat, gLng);
+          void runGrounding(text, { ...chatData.grounding, area, radiusKm, category: chatData.category || null }, gLat, gLng);
         }
       }
     } catch (err) {
@@ -1218,7 +1290,7 @@ export default function FullMapAIPortal() {
   };
 
   const groundingSeq = useRef(0);
-  const runGrounding = async (question: string, g: { need: string; features: string[]; area: string | null; radiusKm: number }, lat: number, lng: number) => {
+  const runGrounding = async (question: string, g: { need: string; features: string[]; area: string | null; radiusKm: number; category?: ServiceCategoryKey | null }, lat: number, lng: number) => {
     const gid = ++groundingSeq.current;
     setMessages(prev => [...prev, { sender: 'ai', text: '', grounding: 'loading', gid }]);
     let result: GroundingResult | null = null;
@@ -1231,8 +1303,13 @@ export default function FullMapAIPortal() {
       if (res.ok) result = await res.json();
     } catch {}
     const ok = !!result && (!!result.maps || !!result.search);
-    setMessages(prev => ok
-      ? prev.map(m => (m.gid === gid ? { ...m, grounding: result as GroundingResult } : m))
+    // 查證分三塊：Google 地圖、飼主回報、網路文章（含示範文章）其中一塊有東西就留著
+    const condKeys = g.features.map(questionOf).filter((k): k is string => !!k);
+    const arts = demoArticlesFor({ lat, lng }, g.radiusKm, g.category, condKeys).map(toArticleView);
+    const keep = ok || arts.length > 0 || g.features.length > 0;
+    const shown: GroundingResult = result && ok ? result : { maps: null, search: null };
+    setMessages(prev => keep
+      ? prev.map(m => (m.gid === gid ? { ...m, grounding: shown, demoArticles: arts } : m))
       : prev.filter(m => m.gid !== gid));
     // 手機版搜尋後對話框會收起：用 AI 按鈕旁的提醒泡泡告訴家長查證好了
     if (ok && window.innerWidth < 768) setAiPeek('🔍 AI 查證好了：Google 地圖評論與網路上的飼主分享，點這裡看');
@@ -1308,6 +1385,21 @@ export default function FullMapAIPortal() {
       return [...shown, ...extra].map((st, i) => ({ st, i })).sort((a, b) => rank(a.st) - rank(b.st) || ai(a.st) - ai(b.st) || a.i - b.i).map(x => x.st).slice(0, Math.max(5, shown.length));
     });
   };
+
+  // 查證第二塊：目前卡片上各店的飼主回報（只列有回報的條件）
+  const lastGid = messages.reduce((g, m) => (m.gid && m.gid > g ? m.gid : g), 0);
+  const reportView: { rows: ReportRow[]; note: string | null } = (() => {
+    if (!wantedConds.length) return { rows: [], note: '這次沒有指定條件 點開店家可以看飼主回報' };
+    if (checkPending > 0 && displayedStores.every(st => !st.checks)) return { rows: [], note: '讀取飼主回報中…' };
+    const rows: ReportRow[] = displayedStores.map(st => ({
+      id: st.id, name: st.name, demo: st.demo,
+      chips: wantedConds.flatMap((c): ReportRow['chips'] => {
+        const s = st.checks?.[c]?.status;
+        return s === 'yes' ? [{ text: `✓ ${c}`, tone: 'yes' as const }] : s === 'no' ? [{ text: `✗ ${negOf(c)}`, tone: 'no' as const }] : s === 'mixed' ? [{ text: `⚠ ${c} 回報不一`, tone: 'mixed' as const }] : [];
+      }),
+    })).filter(r => r.chips.length);
+    return { rows, note: `附近店家還沒有飼主回報 ${wantedConds.join('、')} 去過的話歡迎回報 +${POINTS_PER_REPORT}P` };
+  })();
 
   const openDetailModal = async (store: Store) => {
     setSelectedDetailStore(store);
@@ -1442,6 +1534,18 @@ export default function FullMapAIPortal() {
                   <span>{filter.label}</span>
                 </button>
               ))}
+              {/* 商城：外連到其他平台 */}
+              <a
+                href={SHOP_URL || undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={e => { if (!SHOP_URL) { e.preventDefault(); showNotice('商城即將開放'); } }}
+                className={`${glassmorphism} flex items-center gap-2 pl-2 pr-4 h-10 rounded-full text-[15px] font-bold text-[#42291C] hover:bg-[#FFF5E6] hover:-translate-y-px active:translate-y-[2px] active:shadow-clay-pressed transition-all shrink-0`}
+              >
+                <span aria-hidden="true" className="w-8 h-8 grid place-items-center text-[22px]">🛍️</span>
+                <span>商城</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#814819]" aria-label="另開新分頁" />
+              </a>
             </div>
           </nav>
         </div>
@@ -1546,6 +1650,15 @@ export default function FullMapAIPortal() {
               <img src={`/icons/cat/${filter.category}.webp`} alt="" aria-hidden="true" className="w-7 h-7 object-contain" draggable={false} />{filter.label}
             </button>
           ))}
+          <a
+            href={SHOP_URL || undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={e => { if (!SHOP_URL) { e.preventDefault(); showNotice('商城即將開放'); } }}
+            className="shrink-0 flex items-center gap-1.5 bg-[#FFFDF8] ring-2 ring-[#E8D4BC] shadow-clay-soft rounded-full pl-1.5 pr-3 h-10 text-[13px] font-bold text-[#42291C] active:translate-y-[2px] active:shadow-clay-pressed"
+          >
+            <span aria-hidden="true" className="w-7 h-7 grid place-items-center text-[19px]">🛍️</span>商城<ExternalLink className="w-3 h-3 text-[#814819]" aria-label="另開新分頁" />
+          </a>
         </div>
       </nav>
 
@@ -1572,7 +1685,7 @@ export default function FullMapAIPortal() {
           onPoints={(p, pending) => { setCoins(p); setPendingCoins(pending); }}
           onLogin={() => signIn('google')}
           getMap={() => mapRef.current}
-          stores={displayedStores.map(st => ({ lat: st.lat, lng: st.lng, name: st.name }))}
+          stores={[...displayedStores.map(st => ({ lat: st.lat, lng: st.lng, name: st.name })), ...demoSponsors().map(d => ({ lat: d.lat, lng: d.lng, name: d.name, npcId: d.id }))]}
           walkHome={userLocation}
           onShop={tab => { setShopTab(tab); setShopOpen(true); }}
           refreshKey={petRefresh}
@@ -1666,7 +1779,15 @@ export default function FullMapAIPortal() {
                       ? 'bg-[#FFE6BB] text-[#42291C] rounded-tr-sm shadow-clay-bubble' 
                       : 'bg-white ring-1 ring-[#E8D4BC] text-[#42291C] rounded-tl-sm whitespace-pre-line font-medium shadow-clay-bubble'
                   }`}>
-                    {m.grounding === 'loading' ? <GroundingLoading /> : m.grounding ? <GroundedAnswer result={m.grounding} /> : m.text}
+                    {m.grounding === 'loading' ? <GroundingLoading /> : m.grounding ? (
+                      <GroundedAnswer
+                        result={m.grounding}
+                        reports={m.gid === lastGid ? reportView.rows : null}
+                        reportsNote={reportView.note}
+                        articles={m.demoArticles}
+                        onOpenStore={openStoreById}
+                      />
+                    ) : m.text}
                   </div>
                 </div>
               ))}
@@ -1824,7 +1945,11 @@ export default function FullMapAIPortal() {
               </div>
               
               <div className="pl-1.5 pr-1 py-1 md:px-2.5 md:py-1.5 flex flex-col flex-1 justify-center min-w-0">
-                <h3 className="font-black text-[#42291C] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate pr-3 md:pr-4">{store.name}</h3>
+                <h3 className="font-black text-[#42291C] text-[12px] md:text-[13px] leading-tight line-clamp-2 md:line-clamp-none md:truncate pr-3 md:pr-4">
+                  {store.name}
+                  {store.demo && <span className="ml-1 text-[9px] font-black text-white bg-[#42291C]/75 rounded px-1 py-px align-middle">示範</span>}
+                  {store.sponsored && <span className="ml-1 text-[9px] font-black text-[#814819] bg-[#FFF4E0] ring-1 ring-[#F0D9B5] rounded px-1 py-px align-middle">合作</span>}
+                </h3>
                 <div className="flex items-center mt-0.5 md:mt-1 space-x-1.5 md:space-x-2 text-[11px] font-bold overflow-hidden">
                   <span className="text-[#4D8B6F] flex items-center shrink-0">
                     <Navigation className="w-3 h-3 mr-0.5" aria-hidden="true" />
@@ -2035,6 +2160,14 @@ export default function FullMapAIPortal() {
                     )}
                   </>
                 )}
+                {selectedDetailStore.demo && (
+                  <div className="rounded-xl bg-[#FFF4E0] ring-1 ring-[#F0D9B5] px-3 py-2 text-[11px] text-[#42291C]">
+                    <p className="font-black text-[#814819]">示範店家{selectedDetailStore.sponsored ? '・合作店家' : ''}</p>
+                    <p>展示用的虛構店家 不是真實店家 回報和文章也是示範資料</p>
+                    {selectedDetailStore.intro && <p className="mt-1 font-bold">{selectedDetailStore.intro}</p>}
+                  </div>
+                )}
+                {!selectedDetailStore.demo && (
                 <div className="flex items-center text-xs md:text-sm font-bold pt-0.5">
                   <Globe className="w-4 h-4 mr-2.5 text-[#814819] shrink-0" />
                   <a 
@@ -2049,6 +2182,7 @@ export default function FullMapAIPortal() {
                   {/* Google 規定：顯示 Google 地點資料時要標示來源 */}
                   <span className="ml-auto pl-3 shrink-0"><GoogleMapsAttribution /></span>
                 </div>
+                )}
               </div>
 
               {/* 條件逐項：飼主回報的結論（AI 查證的內容只在對話裡看原文） */}
@@ -2091,6 +2225,26 @@ export default function FullMapAIPortal() {
                 onSummary={n => setUnansweredFor({ placeId: selectedDetailStore.id, n })}
                 earnDot={reportEarn(selectedDetailStore.id)}
               />
+
+              {/* 示範店家：提到這家的網路文章（示範） */}
+              {selectedDetailStore.demo && demoArticlesAbout(selectedDetailStore.id).length > 0 && (
+                <div className="px-5 pb-4">
+                  <h3 className="text-xs md:text-sm font-black text-[#42291C] flex items-center mb-1">
+                    <span className="w-1.5 h-3.5 rounded-full bg-[#8FB3D9] mr-2"></span>
+                    網路文章
+                    <span className="ml-1.5 text-[10px] font-black text-white bg-[#42291C]/75 rounded px-1.5 py-0.5">示範</span>
+                  </h3>
+                  <ul className="space-y-2 mt-2">
+                    {demoArticlesAbout(selectedDetailStore.id).map(a => (
+                      <li key={a.id} className="bg-white ring-1 ring-[#E8D4BC] rounded-2xl p-3 text-[11px] text-[#42291C] leading-relaxed">
+                        <p className="font-black text-[12px]">{a.title}</p>
+                        <p className="text-[10px] text-[#8A6A3E]">{a.source} · {a.date}</p>
+                        <p className="mt-1">{a.summary}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {selectedDetailStore.details && selectedDetailStore.details.reviews.length > 0 && (
                 <div className="px-5 pb-4">

@@ -79,7 +79,7 @@ export default function PetCompanion({
   onPoints?: (points: number, pending: number) => void;
   onLogin: () => void;
   getMap: () => any; // Google 地圖物件（還沒載入時為 null）
-  stores: { lat: number; lng: number; name: string }[]; // 地圖上的店家，散步時會去聞一聞
+  stores: { lat: number; lng: number; name: string; npcId?: string }[]; // 地圖上的店家，散步時會去聞一聞
   walkHome: { lat: number; lng: number } | null; // 散步的中心（使用者位置；沒有就用地圖中心）
   onShop: (tab?: 'use' | 'toy' | 'wear') => void; // 打開商店（可指定分頁）
   refreshKey?: number; // 在商店買完東西後 +1，重新讀背包
