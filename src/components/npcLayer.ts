@@ -27,6 +27,10 @@ const SPRITE = {
 type Pose = keyof typeof SPRITE;
 // 圖裡腳底中心在寬度的 43% 位置
 const FEET_X = 0.43;
+// 地圖上的大小（之前 60×80 太擠 縮成約七成）；人偶站在店家圖釘左邊多少 px
+const NPC_W = 42;
+const NPC_H = 56;
+export const NPC_GAP = 21;
 
 let styled = false;
 function injectStyle() {
@@ -67,14 +71,14 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       const n = this.npc;
       const div = document.createElement('div');
       // 站在店家圖釘左邊一點 不擋住圖釘
-      div.style.cssText = `position:absolute;width:60px;height:80px;transform:translate(calc(-${FEET_X * 100}% - 30px),-100%);cursor:pointer;pointer-events:auto;z-index:5`;
+      div.style.cssText = `position:absolute;width:${NPC_W}px;height:${NPC_H}px;transform:translate(calc(-${FEET_X * 100}% - ${NPC_GAP}px),-100%);cursor:pointer;pointer-events:auto;z-index:5`;
       div.setAttribute('role', 'button');
       div.setAttribute('aria-label', `${n.name} 的店員 點一下看店家介紹`);
       div.innerHTML = `
-        <div data-b class="npc-bubble" style="position:absolute;left:50%;bottom:86px;transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;width:max-content;max-width:210px;background:#FFFDF8;border:1.5px solid #E8D4BC;border-radius:14px;padding:6px 10px;box-shadow:0 6px 16px rgba(94,60,29,.18);font:700 12px/1.45 system-ui,sans-serif;color:#42291C;text-align:left"></div>
-        <div style="position:absolute;left:${FEET_X * 60 - 15}px;width:30px;bottom:-3px;height:7px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
+        <div data-b class="npc-bubble" style="position:absolute;left:50%;bottom:${NPC_H + 6}px;transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;width:max-content;max-width:210px;background:#FFFDF8;border:1.5px solid #E8D4BC;border-radius:14px;padding:6px 10px;box-shadow:0 6px 16px rgba(94,60,29,.18);font:700 12px/1.45 system-ui,sans-serif;color:#42291C;text-align:left"></div>
+        <div style="position:absolute;left:${FEET_X * NPC_W - 11}px;width:22px;bottom:-2px;height:5px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
         <div data-f class="npc-fig" style="position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))"><img data-i alt="" draggable="false" src="${SPRITE.idle}" style="width:100%;height:100%;object-fit:contain;object-position:bottom" /></div>
-        <div style="position:absolute;left:50%;top:80px;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:3px 6px">${esc(n.tag || '合作店家')}</div>`;
+        <div style="position:absolute;left:50%;top:${NPC_H}px;transform:translateX(-50%);white-space:nowrap;font:800 9px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:2px 5px">${esc(n.tag || '合作店家')}</div>`;
       this.div = div;
       this.bubble = div.querySelector('[data-b]');
       this.fig = div.querySelector('[data-f]');

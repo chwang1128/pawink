@@ -43,11 +43,12 @@ export function createWalker(opts: {
     img: HTMLImageElement | null = null;
     onAdd() {
       const div = document.createElement('div');
-      div.style.cssText = 'position:absolute;width:64px;height:58px;transform:translate(-50%,-100%);cursor:pointer;pointer-events:auto;';
+      // 地圖上散步的大小（之前 64×58 太大 縮成約七成）
+      div.style.cssText = 'position:absolute;width:44px;height:40px;transform:translate(-50%,-100%);cursor:pointer;pointer-events:auto;';
       div.setAttribute('role', 'button');
       div.setAttribute('aria-label', `${opts.name} 正在散步，點一下摸摸牠`);
       div.innerHTML = `
-        <div style="position:absolute;left:8px;right:8px;bottom:-3px;height:8px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
+        <div style="position:absolute;left:6px;right:6px;bottom:-2px;height:6px;border-radius:50%;background:rgba(56,49,45,.22);filter:blur(2px)"></div>
         <img data-i alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 3px 3px rgba(0,0,0,.2))" />`;
       this.div = div;
       this.img = div.querySelector('[data-i]');
@@ -81,7 +82,7 @@ export function createWalker(opts: {
     for (let i = 0; i < 3; i++) {
       const h = document.createElement('span');
       h.textContent = '❤';
-      h.style.cssText = `position:absolute;left:${20 + i * 12}px;top:-6px;color:#E46B6B;font-size:14px;animation:petfloat 1.2s ease-out forwards;pointer-events:none`;
+      h.style.cssText = `position:absolute;left:${12 + i * 9}px;top:-6px;color:#E46B6B;font-size:11px;animation:petfloat 1.2s ease-out forwards;pointer-events:none`;
       ov.div.appendChild(h);
       window.setTimeout(() => h.remove(), 1300);
     }
@@ -126,7 +127,7 @@ export function createWalker(opts: {
       if (npcs.length && Math.random() < 0.45) {
         // 去找合作店家的人偶：站在人偶右邊 讓牠摸頭
         atStop = npcs[Math.floor(Math.random() * npcs.length)];
-        target = { lat: atStop.lat, lng: atStop.lng + (22 * m) / (R * Math.cos((atStop.lat * Math.PI) / 180)) }; // 人偶站在圖釘左邊 彎腰的手剛好在毛孩頭上
+        target = { lat: atStop.lat, lng: atStop.lng + (15 * m) / (R * Math.cos((atStop.lat * Math.PI) / 180)) }; // 人偶站在圖釘左邊 彎腰的手剛好在毛孩頭上
       } else if (stops.length && Math.random() < 0.35) {
         atStop = stops[Math.floor(Math.random() * stops.length)];
         target = { lat: atStop.lat, lng: atStop.lng };
