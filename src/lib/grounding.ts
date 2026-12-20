@@ -58,7 +58,9 @@ function conditionRule(features: string[], sourceName: string) {
 }
 
 export function buildMapsSystem(features: string[]) {
-  return `你是台灣寵物服務助理。一定要使用 Google 地圖工具查詢，只查一次。\n${conditionRule(features, 'Google 地圖上的店家資訊與評論')}\n${COMMON_RULES}`;
+  // 先查再答：沒呼叫地圖工具就直接回「沒有明確提到」時 不會有地點 ID（卡片無法標 AI 提到）
+  // 地圖工具是找地點 條件字放進查詢會查不到：查詢只用「地區＋類別」 條件留到讀評論時判斷
+  return `你是台灣寵物服務助理。回答前一定要先呼叫 Google 地圖工具，查詢字詞只用「地區＋服務類別」（例如「大安區 寵物旅館」），不要把條件放進查詢字詞；找不到可以換類別說法再查一次。查完再讀每家的資訊與評論判斷條件。\n${conditionRule(features, 'Google 地圖上的店家資訊與評論')}\n${COMMON_RULES}`;
 }
 
 export function buildSearchSystem(features: string[]) {
