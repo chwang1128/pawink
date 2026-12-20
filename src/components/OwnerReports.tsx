@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { kindOf, POINTS_PER_REPORT, DAILY_REPORT_POINTS_CAP, POINTS_PENDING_DAYS, MIN_REPORTS_TO_OVERTURN, type ReportQuestion } from '@/lib/report-questions';
 import EarnDot from '@/components/EarnDot';
+import { isDemoId, demoSummary } from '@/demo'; // 示範資料
 
 // 飼主回報：飼主依自己的經驗回答是／否。這是 Pawink 自己的資料，和 Google 評論分開顯示。
 // variant="summary"：放在店家卡，只顯示結果與「我去過，幫忙回報」按鈕
@@ -50,6 +51,8 @@ export default function OwnerReports({
   useEffect(() => {
     let alive = true;
     setNote(null); setFailed(false);
+    // 示範店家：用示範回報 不向伺服器讀
+    if (isDemoId(placeId)) { setData(demoSummary(placeId, kind)); onSummary?.(0); return () => { alive = false; }; }
     fetch(`/api/place-reports?placeId=${encodeURIComponent(placeId)}&kind=${kind}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then(j => {
@@ -64,6 +67,7 @@ export default function OwnerReports({
 
   const send = async (question: string, payload: Record<string, unknown>) => {
     if (!data || busy) return null;
+    if (isDemoId(placeId)) { setNote('這是示範店家 回報不會送出'); return null; }
     setBusy(question);
     try {
       const res = await fetch('/api/place-reports', {
@@ -86,6 +90,7 @@ export default function OwnerReports({
   };
 
   const flag = async (question: string) => {
+    if (isDemoId(placeId)) { setNote('這是示範店家 回報不會送出'); return; }
     if (!data?.loggedIn) { onLogin(); return; }
     const j = await send(question, { action: 'flag' });
     if (j) setNote('謝謝反映，其他飼主會看到「可能已改變」的提醒');
@@ -112,8 +117,9 @@ export default function OwnerReports({
         <h3 className="text-xs md:text-sm font-black text-[#42291C] flex items-center mb-1">
           <span className="w-1.5 h-3.5 rounded-full bg-[#F6B55F] mr-2"></span>
           飼主回報
+          {isDemoId(placeId) && <span className="ml-1.5 text-[10px] font-black text-white bg-[#42291C]/75 rounded px-1.5 py-0.5">示範</span>}
         </h3>
-        <p className="text-[10px] text-[#73533E] mb-2.5">來自 Pawink 飼主的親身經驗，僅供參考，不代表店家或 Pawink 認證。</p>
+        <p className="text-[10px] text-[#73533E] mb-2.5">{isDemoId(placeId) ? '示範資料：展示用的虛構回報 不是真實飼主的經驗' : '來自 Pawink 飼主的親身經驗，僅供參考，不代表店家或 Pawink 認證。'}</p>
         {!data ? (
           <div className="text-[11px] text-[#73533E]">讀取中…</div>
         ) : answered.length === 0 ? (
@@ -153,6 +159,7 @@ export default function OwnerReports({
   // ---- 回報視窗：回答問題 ----
   return (
     <div>
+      {isDemoId(placeId) && <p className="text-[11px] font-black text-[#814819] mb-1.5">示範店家：可以點點看 回報不會送出</p>}
       <p className="text-[11px] text-[#73533E] mb-2.5">
         {data && !data.loggedIn
           ? `不登入也能回報；登入後每題可得 ${POINTS_PER_REPORT} 點。`
@@ -203,7 +210,7 @@ export default function OwnerReports({
         </div>
       )}
       {note && <p className="text-[11px] font-bold text-[#4D8B6F] mt-2" role="status">{note}</p>}
-      {data && !data.loggedIn && (
+      {data && !data.loggedIn && !isDemoId(placeId) && (
         <div className={`mt-2 rounded-xl px-3 py-2 ${askLogin ? 'bg-[#FFF4E5] ring-1 ring-[#F0D9B5]' : ''}`}>
           {askLogin && <p className="text-[11px] text-[#42291C] mb-1">登入後回報，每題可得 {POINTS_PER_REPORT} 點，剛剛的回報也會存到你的帳號。</p>}
           <button type="button" onClick={onLogin} className="text-[11px] font-bold text-[#814819] underline">

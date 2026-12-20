@@ -3,7 +3,7 @@
 
 // eat＝在店家門口聞一聞；run＝被叫回來時快跑
 export interface WalkerSprites { walk: string; idle: string; eat: string; petted: string; run: string; sit: string; scratch: string; tilt: string }
-export interface WalkerStop { lat: number; lng: number; name: string }
+export interface WalkerStop { lat: number; lng: number; name: string; npcId?: string } // npcId：合作店家的人偶 走過去會被摸頭
 export interface Walker {
   recall(containerX: number, containerY: number): Promise<void>;
   panTo(): void;
@@ -122,7 +122,12 @@ export function createWalker(opts: {
       const stops = opts.getStops().filter((s) => metersTo(home, s).d < 700 * m && metersTo(home, s).d > 30);
       let target: { lat: number; lng: number };
       let atStop: WalkerStop | null = null;
-      if (stops.length && Math.random() < 0.35) {
+      const npcs = stops.filter((s) => s.npcId);
+      if (npcs.length && Math.random() < 0.45) {
+        // 去找合作店家的人偶：站在人偶右邊 讓牠摸頭
+        atStop = npcs[Math.floor(Math.random() * npcs.length)];
+        target = { lat: atStop.lat, lng: atStop.lng + (22 * m) / (R * Math.cos((atStop.lat * Math.PI) / 180)) }; // 人偶站在圖釘左邊 彎腰的手剛好在毛孩頭上
+      } else if (stops.length && Math.random() < 0.35) {
         atStop = stops[Math.floor(Math.random() * stops.length)];
         target = { lat: atStop.lat, lng: atStop.lng };
       } else {
@@ -135,7 +140,19 @@ export function createWalker(opts: {
       }
       await walkTo(target, 46);
       if (!alive || recalling) break;
-      if (atStop) {
+      if (atStop?.npcId) {
+        // 面向人偶 讓人偶摸摸頭
+        facing = -1;
+        window.dispatchEvent(new CustomEvent('pawink:npc-pat', { detail: { id: atStop.npcId } }));
+        await wait(250);
+        if (!alive || recalling) break;
+        setPose('petted');
+        hearts();
+        await wait(2400);
+        if (!alive || recalling) break;
+        setPose('sit');
+        await wait(1200);
+      } else if (atStop) {
         // 在店家門口低頭聞一聞
         setPose('eat');
         await wait(2800);
