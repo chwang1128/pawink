@@ -150,6 +150,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       const n = this.members.length;
       if (this.label) this.label.textContent = n > 1 ? `合作店家 ${n} 家・示範` : (this.npc.tag || '合作店家');
       if (this.badge) { this.badge.style.display = n > 1 ? '' : 'none'; this.badge.textContent = String(n); }
+      // 合起來的那一個疊在店家圖釘上面 才點得到
+      if (!this.open) this.div.style.zIndex = n > 1 ? '30' : '5';
       this.div.setAttribute('aria-label', n > 1 ? `這裡有 ${n} 家合作店家 點一下放大地圖` : `${this.npc.name} 的店員 點一下看店家介紹`);
       if (n > 1 && this.open) this.hide();
     }
@@ -191,7 +193,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.bubble.style.opacity = '0';
       this.bubble.style.transform = 'translateX(-50%) translateY(4px)';
       this.bubble.style.pointerEvents = 'none';
-      if (this.div) this.div.style.zIndex = '5';
+      if (this.div) this.div.style.zIndex = this.members.length > 1 ? '30' : '5';
     }
     hide() { this.open = false; this.hideBubble(); this.pose('idle'); }
     // 換姿勢 ms 之後回到站姿（0＝不回）
@@ -208,7 +210,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     // 輪流說介紹 順便揮手
     talk() {
       const n = this.npc;
-      if (!n.lines.length || this.open) return;
+      if (!n.lines.length || this.open || this.members.length > 1) return; // 合起來時不說單一店家的介紹
       this.say(n.lines[this.lineIdx++ % n.lines.length]);
       this.pose('wave', 1800);
     }
