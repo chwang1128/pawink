@@ -91,6 +91,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     // 地圖拉遠時靠太近的人偶合成一個：leader 是代表那一隻 members 是這一群（自己是 leader 時才有）
     leader: NpcOverlay = this;
     members: NpcOverlay[] = [this];
+    // 合成一群時 代表那一隻站在這一群的中間
+    groupPos: { lat: number; lng: number } | null = null;
     constructor(npc: Npc) { super(); this.npc = npc; }
     onAdd() {
       const n = this.npc;
@@ -135,13 +137,14 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       });
       this.getPanes().overlayMouseTarget.appendChild(div);
     }
+    // 只負責畫目前的狀態 分群在地圖停下來（idle）時統一算
     draw() {
-      const p = this.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(this.npc.lat, this.npc.lng));
+      const at = this.groupPos || this.npc;
+      const p = this.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(at.lat, at.lng));
       if (!p || !this.div) return;
       this.div.style.left = `${p.x}px`;
       this.div.style.top = `${p.y}px`;
       const zoom = map.getZoom() || 15;
-      if (zoom !== clusterZoom) recluster(this.getProjection(), zoom);
       const hiddenInGroup = this.leader !== this;
       this.div.style.display = zoom >= minZoom && !hiddenInGroup ? '' : 'none';
       const n = this.members.length;
@@ -234,19 +237,21 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     }
   }
 
-  // 依目前縮放算出哪些人偶要合在一起（在螢幕上距離小於 GROUP_PX 的同一群）只跟縮放有關 平移不用重算
+  // 哪些人偶要合在一起：螢幕上距離小於 GROUP_PX 的算同一群
+  // 地圖停下來（idle）才算一次 縮放途中不算 不會一直閃；依 id 排序 每次結果一樣
   const GROUP_PX = 46;
-  let clusterZoom = -1;
-  function recluster(proj: any, zoom: number) {
+  let lastKey = '';
+  function recluster() {
+    const proj = overlays.find(o => o.getProjection())?.getProjection();
     if (!proj) return;
-    clusterZoom = zoom;
-    const pts = overlays.map(o => proj.fromLatLngToDivPixel(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
-    overlays.forEach(o => { o.leader = o; o.members = [o]; });
+    const list = [...overlays].sort((a, b) => a.npc.id.localeCompare(b.npc.id));
+    const pts = list.map(o => proj.fromLatLngToDivPixel(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
+    list.forEach(o => { o.leader = o; o.members = [o]; o.groupPos = null; });
     const taken = new Set<number>();
-    overlays.forEach((o, i) => {
+    list.forEach((o, i) => {
       if (taken.has(i)) return;
       taken.add(i);
-      overlays.forEach((q, j) => {
+      list.forEach((q, j) => {
         if (taken.has(j)) return;
         if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < GROUP_PX) {
           taken.add(j);
@@ -254,20 +259,29 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
           o.members.push(q);
         }
       });
+      if (o.members.length > 1) {
+        o.groupPos = {
+          lat: o.members.reduce((t: number, m: NpcOverlay) => t + m.npc.lat, 0) / o.members.length,
+          lng: o.members.reduce((t: number, m: NpcOverlay) => t + m.npc.lng, 0) / o.members.length,
+        };
+      }
     });
-    // 其他人偶也要依新的分組重畫（不然要等下一次地圖移動）
+    // 分組沒變就不用重畫
+    const key = list.map(o => o.leader.npc.id).join(',');
+    if (key === lastKey) return;
+    lastKey = key;
     overlays.forEach(o => { if (o.div) o.draw(); });
   }
-  // 點合在一起的人偶：把地圖放大到這一群都看得到 而且會分開
+  const idleListener = google.maps.event.addListener(map, 'idle', recluster);
+  // 點合在一起的人偶：把地圖放大到這一群會分開
   function zoomToGroup(list: NpcOverlay[]) {
     const before = map.getZoom() || 15;
     const b = new google.maps.LatLngBounds();
     list.forEach(o => b.extend(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
-    map.fitBounds(b, 120);
-    google.maps.event.addListenerOnce(map, 'idle', () => {
-      // 這一群靠得太近時 fitBounds 不一定會放大 至少放大兩級
-      if ((map.getZoom() || 0) <= before) { map.setCenter(b.getCenter()); map.setZoom(Math.min(before + 2, 20)); }
-    });
+    const ne = b.getNorthEast(), sw = b.getSouthWest();
+    const tiny = Math.abs(ne.lat() - sw.lat()) < 0.0008 && Math.abs(ne.lng() - sw.lng()) < 0.0008; // 大約 90 公尺內
+    if (tiny) { map.setCenter(b.getCenter()); map.setZoom(Math.min(before + 2, 20)); }
+    else map.fitBounds(b, 120);
   }
 
   for (const n of opts.npcs) {
@@ -293,6 +307,7 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
 
   return {
     destroy() {
+      google.maps.event.removeListener(idleListener);
       window.clearInterval(tick);
       timers.forEach(t => window.clearTimeout(t));
       window.removeEventListener(NPC_PAT_EVENT, onPat);
