@@ -256,7 +256,9 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       x: g.reduce((t, m) => t + px.get(m)!.x, 0) / g.length,
       y: g.reduce((t, m) => t + px.get(m)!.y, 0) / g.length,
     });
-    for (let merged = true; merged;) {
+    // 放到很大時（同一棟的店）就不合了 不然永遠點不開
+    const maxed = (map.getZoom() || 0) >= 19;
+    for (let merged = !maxed; merged;) {
       merged = false;
       outer: for (let a = 0; a < groups.length; a++) {
         for (let b = a + 1; b < groups.length; b++) {
@@ -285,9 +287,17 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     const key = list.map(o => o.leader.npc.id).join(',');
     if (key === lastKey) return;
     lastKey = key;
+    // 被合進一群的人偶 介紹卡先關掉
+    overlays.forEach(o => { if (o.open && (o.leader !== o || o.members.length > 1)) o.hide(); });
     overlays.forEach(o => { if (o.div) o.draw(); });
   }
   const idleListener = google.maps.event.addListener(map, 'idle', recluster);
+  // 縮放時也算（稍等一下再算 不會每一格都算） 平移不影響分組 交給 idle
+  let zoomTimer = 0;
+  const zoomListener = google.maps.event.addListener(map, 'zoom_changed', () => {
+    window.clearTimeout(zoomTimer);
+    zoomTimer = window.setTimeout(recluster, 120);
+  });
   // 點合在一起的人偶：把地圖放大到這一群會分開
   function zoomToGroup(list: NpcOverlay[]) {
     const before = map.getZoom() || 15;
@@ -323,6 +333,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
   return {
     destroy() {
       google.maps.event.removeListener(idleListener);
+      google.maps.event.removeListener(zoomListener);
+      window.clearTimeout(zoomTimer);
       window.clearInterval(tick);
       timers.forEach(t => window.clearTimeout(t));
       window.removeEventListener(NPC_PAT_EVENT, onPat);
