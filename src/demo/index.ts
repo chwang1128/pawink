@@ -92,18 +92,18 @@ const BG: Partial<Record<ServiceCategoryKey, [string, string]>> = {
 };
 // ChatGPT 生的示範實景照（每類 6 張 同類別輪流用 照片上已印「示範」）
 // 圖檔在 public/demo/photos/<組>-1..6.webp 原始拼圖與切圖程式在 art/demo-photos/
+// 沒有對應照片的類別才用下面的圖示
 const PHOTO_SET: Partial<Record<ServiceCategoryKey, string>> = {
   boarding: 'boarding', daycare: 'boarding',
   vet: 'vet', emergency_vet: 'vet', exotic_vet: 'vet',
   grooming: 'grooming', pet_friendly_dining: 'dining', supplies: 'supplies',
   memorial: 'memorial', dog_park: 'park', training: 'training',
 };
-const PHOTO_READY = new Set(['boarding', 'vet', 'grooming', 'dining', 'supplies', 'memorial', 'park', 'training']);
 // 同區同一組照片的店依編號排隊 第 1 家用第 1 張 第 7 家再回到第 1 張 兩區錯開 3 張
 const PHOTO_NO = new Map<string, number>();
 {
   const seen = new Map<string, number>();
-  [...DEMO_STORES].sort((a, b) => a.id.localeCompare(b.id)).forEach(s => {
+  [...DEMO_STORES].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).forEach(s => {
     const set = PHOTO_SET[s.cats[0]];
     if (!set) return;
     const area = s.id.includes('hsinchu') ? 'hsinchu' : 'daan';
@@ -116,7 +116,7 @@ const PHOTO_NO = new Map<string, number>();
 export function demoPhoto(s: DemoStore): string {
   const cat = s.cats[0];
   const set = PHOTO_SET[cat];
-  if (set && PHOTO_READY.has(set)) return `/demo/photos/${set}-${PHOTO_NO.get(s.id) ?? 1}.webp`;
+  if (set) return `/demo/photos/${set}-${PHOTO_NO.get(s.id) ?? 1}.webp`;
   return demoIconPhoto(cat);
 }
 function demoIconPhoto(cat: ServiceCategoryKey): string {

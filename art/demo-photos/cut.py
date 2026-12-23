@@ -40,7 +40,8 @@ for y0, y1 in ys:
             tw = round(h * 4 / 3); c = c.crop(((w - tw) // 2, 0, (w - tw) // 2 + tw, h))
         c = c.resize((640, 480), Image.LANCZOS)
         d = ImageDraw.Draw(c, 'RGBA')
-        d.rounded_rectangle((14, 14, 96, 54), radius=12, fill=(66, 41, 28, 200))
-        d.text((55, 34), '示範', font=font, fill=(255, 255, 255, 255), anchor='mm')
+        # 標籤放在卡片方形縮圖（左右各裁 80px）和詳情頁寬圖（上下各裁 60px）都看得到的位置
+        d.rounded_rectangle((94, 72, 176, 112), radius=12, fill=(66, 41, 28, 200))
+        d.text((135, 92), '示範', font=font, fill=(255, 255, 255, 255), anchor='mm')
         c.save(f'public/demo/photos/{cat}-{n}.webp', 'WEBP', quality=80, method=6)
 print(cat, n)

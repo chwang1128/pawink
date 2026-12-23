@@ -1978,7 +1978,7 @@ export default function FullMapAIPortal() {
               </button>
 
               <div className="relative w-[50px] md:w-[64px] h-full shrink-0">
-                <img src={store.photoUrl} alt="" className="w-full h-full object-cover" />
+                <img src={store.photoUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 {store.photoAttributions.length > 0 && (
                   <span className="absolute top-1 left-1 right-1 text-[8px] leading-tight text-white/90 truncate drop-shadow">
                     相片：{store.photoAttributions[0].displayName}
@@ -2071,7 +2071,7 @@ export default function FullMapAIPortal() {
                 style={{ animationDelay: `${index * 0.08}s` }}
               >
                 <div className="relative w-[50px] md:w-[58px] h-full shrink-0">
-                  <img src={store.photoUrl} alt="" className="w-full h-full object-cover" />
+                  <img src={store.photoUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   {store.photoAttributions.length > 0 && (
                     <span className="absolute top-1 left-1 right-1 z-10 text-[8px] leading-tight text-white/90 truncate drop-shadow">
                       相片：
