@@ -90,8 +90,28 @@ const BG: Partial<Record<ServiceCategoryKey, [string, string]>> = {
   exotic_vet: ['#E6EEDA', '#BFD49F'], grooming: ['#DCEBF5', '#A8CBE3'], pet_friendly_dining: ['#F5E3D3', '#E2BC98'],
   supplies: ['#F3E8D2', '#DDC596'], memorial: ['#ECE3F3', '#C9B5DD'], dog_park: ['#DEF0DA', '#A9D59F'], training: ['#F1E6DA', '#D6BFA4'],
 };
+// ChatGPT 生的示範實景照（每類 6 張 同類別輪流用 照片上已印「示範」）
+// 圖檔在 public/demo/photos/<組>-1..6.webp 原始拼圖與切圖程式在 art/demo-photos/
+const PHOTO_SET: Partial<Record<ServiceCategoryKey, string>> = {
+  boarding: 'boarding', daycare: 'boarding',
+  vet: 'vet', emergency_vet: 'vet', exotic_vet: 'vet',
+  grooming: 'grooming', pet_friendly_dining: 'dining', supplies: 'supplies',
+  memorial: 'memorial', dog_park: 'park', training: 'training',
+};
+const PHOTO_READY = new Set(['boarding', 'vet', 'grooming', 'dining', 'supplies', 'memorial', 'park', 'training']);
+// 同區同類別的店依編號輪流 兩區錯開 3 張 避免相鄰店家同一張
+function photoIndex(id: string): number {
+  const m = id.match(/-(\d+)$/);
+  const n = m ? parseInt(m[1], 10) : 0;
+  return ((n + (id.includes('hsinchu') ? 3 : 0)) % 6) + 1;
+}
 export function demoPhoto(s: DemoStore): string {
   const cat = s.cats[0];
+  const set = PHOTO_SET[cat];
+  if (set && PHOTO_READY.has(set)) return `/demo/photos/${set}-${photoIndex(s.id)}.webp`;
+  return demoIconPhoto(cat);
+}
+function demoIconPhoto(cat: ServiceCategoryKey): string {
   const [c1, c2] = BG[cat] || ['#F8ECDC', '#E8D4BC'];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
