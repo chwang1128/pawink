@@ -1,5 +1,5 @@
 # 示範店家照片：把 ChatGPT 生的 3×2 拼圖切成 6 張 加上「示範」小標
-# python3 art/demo-photos/cut.py art/demo-photos/<類別>.png <類別>  → public/demo/photos/<類別>-1..6.webp
+# python3 art/demo-photos/cut.py art/demo-photos/<類別>.jpg <類別>  → public/demo/photos/<類別>-1..6.webp
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
