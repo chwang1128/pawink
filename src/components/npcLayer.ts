@@ -86,6 +86,11 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     current: Pose = 'idle';
     lineIdx = 0;
     open = false;
+    label: HTMLDivElement | null = null;
+    badge: HTMLDivElement | null = null;
+    // 地圖拉遠時靠太近的人偶合成一個：leader 是代表那一隻 members 是這一群（自己是 leader 時才有）
+    leader: NpcOverlay = this;
+    members: NpcOverlay[] = [this];
     constructor(npc: Npc) { super(); this.npc = npc; }
     onAdd() {
       const n = this.npc;
@@ -107,12 +112,15 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
           </div>
           <img data-i class="npc-l" alt="" draggable="false" src="${spriteOf('idle', n.kind)}" style="display:none" />
         </div>
-        <div style="position:absolute;left:50%;top:${NPC_H}px;transform:translateX(-50%);white-space:nowrap;font:800 9px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:2px 5px">${esc(n.tag || '合作店家')}</div>`;
+        <div data-t style="position:absolute;left:50%;top:${NPC_H}px;transform:translateX(-50%);white-space:nowrap;font:800 9px/1 system-ui,sans-serif;color:#814819;background:#FFF4E0;border:1px solid #F0D9B5;border-radius:999px;padding:2px 5px">${esc(n.tag || '合作店家')}</div>
+        <div data-c style="display:none;position:absolute;right:-8px;top:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#814819;color:#fff;font:900 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff"></div>`;
       this.div = div;
       this.bubble = div.querySelector('[data-b]');
       this.fig = div.querySelector('[data-f]');
       this.img = div.querySelector('[data-i]');
       this.layers = div.querySelector('[data-l]');
+      this.label = div.querySelector('[data-t]');
+      this.badge = div.querySelector('[data-c]');
       this.scheduleIdle();
       google.maps.OverlayView.preventMapHitsAndGesturesFrom(div);
       div.addEventListener('click', e => {
@@ -121,6 +129,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
         if (t.closest('[data-open]')) { this.hide(); opts.onOpen(n.id); return; }
         if (t.closest('[data-close]')) { this.hide(); return; }
         if (this.open) { this.hide(); return; }
+        // 合在一起的一群：點了放大地圖 讓它們分開
+        if (this.members.length > 1) { zoomToGroup(this.members); return; }
         this.showCard();
       });
       this.getPanes().overlayMouseTarget.appendChild(div);
@@ -130,7 +140,15 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       if (!p || !this.div) return;
       this.div.style.left = `${p.x}px`;
       this.div.style.top = `${p.y}px`;
-      this.div.style.display = (map.getZoom() || 15) >= minZoom ? '' : 'none';
+      const zoom = map.getZoom() || 15;
+      if (zoom !== clusterZoom) recluster(this.getProjection(), zoom);
+      const hiddenInGroup = this.leader !== this;
+      this.div.style.display = zoom >= minZoom && !hiddenInGroup ? '' : 'none';
+      const n = this.members.length;
+      if (this.label) this.label.textContent = n > 1 ? `合作店家 ${n} 家・示範` : (this.npc.tag || '合作店家');
+      if (this.badge) { this.badge.style.display = n > 1 ? '' : 'none'; this.badge.textContent = String(n); }
+      this.div.setAttribute('aria-label', n > 1 ? `這裡有 ${n} 家合作店家 點一下放大地圖` : `${this.npc.name} 的店員 點一下看店家介紹`);
+      if (n > 1 && this.open) this.hide();
     }
     onRemove() { window.clearTimeout(this.idleTimer); this.div?.remove(); this.div = null; }
     // 站著沒事時的小動作：踏步 點頭 揮手 伸手 跳一下（每隻 4–9 秒一次）
@@ -214,6 +232,42 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
       this.pose('pat', 2600);
       this.say('好乖好乖～摸摸頭', 2400);
     }
+  }
+
+  // 依目前縮放算出哪些人偶要合在一起（在螢幕上距離小於 GROUP_PX 的同一群）只跟縮放有關 平移不用重算
+  const GROUP_PX = 46;
+  let clusterZoom = -1;
+  function recluster(proj: any, zoom: number) {
+    if (!proj) return;
+    clusterZoom = zoom;
+    const pts = overlays.map(o => proj.fromLatLngToDivPixel(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
+    overlays.forEach(o => { o.leader = o; o.members = [o]; });
+    const taken = new Set<number>();
+    overlays.forEach((o, i) => {
+      if (taken.has(i)) return;
+      taken.add(i);
+      overlays.forEach((q, j) => {
+        if (taken.has(j)) return;
+        if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < GROUP_PX) {
+          taken.add(j);
+          q.leader = o;
+          o.members.push(q);
+        }
+      });
+    });
+    // 其他人偶也要依新的分組重畫（不然要等下一次地圖移動）
+    overlays.forEach(o => { if (o.div) o.draw(); });
+  }
+  // 點合在一起的人偶：把地圖放大到這一群都看得到 而且會分開
+  function zoomToGroup(list: NpcOverlay[]) {
+    const before = map.getZoom() || 15;
+    const b = new google.maps.LatLngBounds();
+    list.forEach(o => b.extend(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
+    map.fitBounds(b, 120);
+    google.maps.event.addListenerOnce(map, 'idle', () => {
+      // 這一群靠得太近時 fitBounds 不一定會放大 至少放大兩級
+      if ((map.getZoom() || 0) <= before) { map.setCenter(b.getCenter()); map.setZoom(Math.min(before + 2, 20)); }
+    });
   }
 
   for (const n of opts.npcs) {
