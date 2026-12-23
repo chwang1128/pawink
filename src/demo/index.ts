@@ -99,16 +99,24 @@ const PHOTO_SET: Partial<Record<ServiceCategoryKey, string>> = {
   memorial: 'memorial', dog_park: 'park', training: 'training',
 };
 const PHOTO_READY = new Set(['boarding', 'vet', 'grooming', 'dining', 'supplies', 'memorial', 'park', 'training']);
-// 同區同類別的店依編號輪流 兩區錯開 3 張 避免相鄰店家同一張
-function photoIndex(id: string): number {
-  const m = id.match(/-(\d+)$/);
-  const n = m ? parseInt(m[1], 10) : 0;
-  return ((n + (id.includes('hsinchu') ? 3 : 0)) % 6) + 1;
+// 同區同一組照片的店依編號排隊 第 1 家用第 1 張 第 7 家再回到第 1 張 兩區錯開 3 張
+const PHOTO_NO = new Map<string, number>();
+{
+  const seen = new Map<string, number>();
+  [...DEMO_STORES].sort((a, b) => a.id.localeCompare(b.id)).forEach(s => {
+    const set = PHOTO_SET[s.cats[0]];
+    if (!set) return;
+    const area = s.id.includes('hsinchu') ? 'hsinchu' : 'daan';
+    const key = `${area}:${set}`;
+    const k = seen.get(key) ?? 0;
+    seen.set(key, k + 1);
+    PHOTO_NO.set(s.id, ((k + (area === 'hsinchu' ? 3 : 0)) % 6) + 1);
+  });
 }
 export function demoPhoto(s: DemoStore): string {
   const cat = s.cats[0];
   const set = PHOTO_SET[cat];
-  if (set && PHOTO_READY.has(set)) return `/demo/photos/${set}-${photoIndex(s.id)}.webp`;
+  if (set && PHOTO_READY.has(set)) return `/demo/photos/${set}-${PHOTO_NO.get(s.id) ?? 1}.webp`;
   return demoIconPhoto(cat);
 }
 function demoIconPhoto(cat: ServiceCategoryKey): string {
