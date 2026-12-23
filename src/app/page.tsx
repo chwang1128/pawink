@@ -26,7 +26,7 @@ import DailyRewards, { type RewardState } from '@/components/DailyRewards';
 import EarnDot from '@/components/EarnDot';
 import { POINTS_PER_REPORT } from '@/lib/report-questions';
 import { questionOf, negOf, mergeStatus, rankOf, type CondStatus, type CondEvidence } from '@/lib/conditions';
-import { healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, todayTW, type HealthItem } from '@/lib/health';
+import { petAgeText, healthSchedule, dueLabel, defaultMedDays, defaultVaccineDays, todayTW, type HealthItem } from '@/lib/health';
 
 // 按過導航或通話的店家，回到網站時問一次「你最近去過嗎？」
 const VISIT_KEY = 'pawink_visit_intent';
@@ -159,22 +159,8 @@ const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * c;
 };
 
-const calculateAge = (birthday: string) => {
-  if (!birthday) return '未知年齡';
-  const birthDate = new Date(birthday);
-  const today = new Date();
-  let ageYears = today.getFullYear() - birthDate.getFullYear();
-  let ageMonths = today.getMonth() - birthDate.getMonth();
-  
-  if (ageMonths < 0 || (ageMonths === 0 && today.getDate() < birthDate.getDate())) {
-    ageYears--;
-    ageMonths += 12;
-  }
-  
-  if (ageYears < 0) return '尚未出生';
-  if (ageYears === 0) return `${ageMonths} 個月`;
-  return `${ageYears} 歲${ageMonths > 0 ? ` ${ageMonths} 個月` : ''}`;
-};
+// 年齡：和 AI 對話用同一套算法（過了生日那一天才算滿一個月）
+const calculateAge = (birthday: string) => petAgeText(birthday);
 
 // 左下角附近店家版位數量（日後的廣告版位）
 const FEATURED_SLOT_COUNT = 3;

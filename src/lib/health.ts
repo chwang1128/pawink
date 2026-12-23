@@ -47,6 +47,35 @@ export function todayTW(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
+// 是不是真實存在的 YYYY-MM-DD（2024-02-31 這種也擋掉）
+const isValidYmd = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+
+// 年齡：依生日與台灣今天日期 過了生日那一天才算滿一個月（畫面和 AI 對話共用 兩邊才不會差一個月）
+// 生日在月底（例如 1/31）而這個月比較短時 用這個月最後一天當作「生日那天」
+export function petAge(birthday: unknown, today: string = todayTW()): { years: number; months: number } | null {
+  if (!isValidYmd(birthday) || !isValidYmd(today) || birthday > today) return null;
+  const [by, bm, bd] = birthday.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  let months = (ty - by) * 12 + (tm - bm) - (td < Math.min(bd, lastDay) ? 1 : 0);
+  if (months < 0) months = 0;
+  return { years: Math.floor(months / 12), months: months % 12 };
+}
+
+// 給人看的年齡 例如「4 歲 10 個月」「7 個月」「3 歲」
+export function petAgeText(birthday: unknown, today: string = todayTW()): string {
+  if (!isValidYmd(birthday) || !isValidYmd(today)) return '未知年齡';
+  if (birthday > today) return '尚未出生';
+  const a = petAge(birthday, today)!;
+  if (a.years === 0) return `${a.months} 個月`;
+  return `${a.years} 歲${a.months > 0 ? ` ${a.months} 個月` : ''}`;
+}
+
 export const parseInterval = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
   return Number.isInteger(n) && n >= 7 && n <= 1095 ? n : null;
