@@ -237,35 +237,46 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     }
   }
 
-  // 哪些人偶要合在一起：螢幕上距離小於 GROUP_PX 的算同一群
+  // 哪些人偶要合在一起：人偶加上底下的字大約 70×60px 兩群的中心在這個範圍內就合併 一直合到沒有重疊為止
   // 地圖停下來（idle）才算一次 縮放途中不算 不會一直閃；依 id 排序 每次結果一樣
-  const GROUP_PX = 46;
+  const GROUP_W = 70;
+  const GROUP_H = 60;
   let lastKey = '';
   function recluster() {
     const proj = overlays.find(o => o.getProjection())?.getProjection();
     if (!proj) return;
     const list = [...overlays].sort((a, b) => a.npc.id.localeCompare(b.npc.id));
-    const pts = list.map(o => proj.fromLatLngToDivPixel(new google.maps.LatLng(o.npc.lat, o.npc.lng)));
-    list.forEach(o => { o.leader = o; o.members = [o]; o.groupPos = null; });
-    const taken = new Set<number>();
-    list.forEach((o, i) => {
-      if (taken.has(i)) return;
-      taken.add(i);
-      list.forEach((q, j) => {
-        if (taken.has(j)) return;
-        if (Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) < GROUP_PX) {
-          taken.add(j);
-          q.leader = o;
-          o.members.push(q);
+    const px = new Map(list.map(o => [o, proj.fromLatLngToDivPixel(new google.maps.LatLng(o.npc.lat, o.npc.lng))]));
+    let groups = list.map(o => [o]);
+    const center = (g: NpcOverlay[]) => ({
+      x: g.reduce((t, m) => t + px.get(m)!.x, 0) / g.length,
+      y: g.reduce((t, m) => t + px.get(m)!.y, 0) / g.length,
+    });
+    for (let merged = true; merged;) {
+      merged = false;
+      outer: for (let a = 0; a < groups.length; a++) {
+        for (let b = a + 1; b < groups.length; b++) {
+          const ca = center(groups[a]), cb = center(groups[b]);
+          if (Math.abs(ca.x - cb.x) < GROUP_W && Math.abs(ca.y - cb.y) < GROUP_H) {
+            groups[a] = [...groups[a], ...groups[b]];
+            groups = groups.filter((_, k) => k !== b);
+            merged = true;
+            break outer;
+          }
         }
-      });
-      if (o.members.length > 1) {
-        o.groupPos = {
-          lat: o.members.reduce((t: number, m: NpcOverlay) => t + m.npc.lat, 0) / o.members.length,
-          lng: o.members.reduce((t: number, m: NpcOverlay) => t + m.npc.lng, 0) / o.members.length,
+      }
+    }
+    for (const g of groups) {
+      const lead = g[0]; // 依 id 排序後的第一隻當代表
+      for (const m of g) { m.leader = lead; m.members = [m]; m.groupPos = null; }
+      lead.members = g;
+      if (g.length > 1) {
+        lead.groupPos = {
+          lat: g.reduce((t, m) => t + m.npc.lat, 0) / g.length,
+          lng: g.reduce((t, m) => t + m.npc.lng, 0) / g.length,
         };
       }
-    });
+    }
     // 分組沒變就不用重畫
     const key = list.map(o => o.leader.npc.id).join(',');
     if (key === lastKey) return;
