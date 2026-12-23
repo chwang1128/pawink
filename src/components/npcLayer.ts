@@ -215,6 +215,8 @@ export function createNpcLayer(opts: { map: any; npcs: Npc[]; onOpen: (id: strin
     showCard() {
       const n = this.npc;
       if (!this.bubble) return;
+      // 一次只開一張介紹卡：點第二家時 第一家的收起來
+      overlays.forEach(o => { if (o !== this && o.open) o.hide(); });
       this.open = true;
       // 打開的介紹卡要蓋在其他人偶上面
       if (this.div) this.div.style.zIndex = '60';
