@@ -98,7 +98,7 @@ const PHOTO_SET: Partial<Record<ServiceCategoryKey, string>> = {
   grooming: 'grooming', pet_friendly_dining: 'dining', supplies: 'supplies',
   memorial: 'memorial', dog_park: 'park', training: 'training',
 };
-const PHOTO_READY = new Set(['boarding', 'training']); // 照片切好一類就加一類
+const PHOTO_READY = new Set(['boarding', 'vet', 'grooming', 'dining', 'supplies', 'memorial', 'park', 'training']);
 // 同區同類別的店依編號輪流 兩區錯開 3 張 避免相鄰店家同一張
 function photoIndex(id: string): number {
   const m = id.match(/-(\d+)$/);
